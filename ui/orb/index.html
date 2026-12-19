@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo · Orb</title>
+<style>
+  /* Plan §12: the visualizer is the hero; DOM stays tiny so the WebView costs little. */
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    font: 500 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #8a96b4; letter-spacing: .08em; text-align: center; white-space: nowrap;
+    background: rgba(10, 12, 22, .55); backdrop-filter: blur(10px);
+    border: 1px solid rgba(140, 160, 230, .12); border-radius: 999px; padding: 7px 18px;
+    user-select: none;
+  }
+  #hud b { color: #e8ecff; font-weight: 600; text-transform: uppercase; }
+  #keys { position: fixed; right: 18px; top: 14px; font: 11px ui-monospace, Consolas, monospace; color: #48506a; letter-spacing: .05em; }
+  #keys kbd { color: #8790b0; }
+  @media (prefers-reduced-motion: reduce) { #hud { backdrop-filter: none; } }
+
+  /* Line icons, drawn in the colour of the text beside them. */
+  .i { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.14em; }
+  .i.solid { fill: currentColor; }
+  .glass .i { font-size: 14px; margin: -2px 0; }
+  * { scrollbar-width: thin; scrollbar-color: rgba(140,160,230,.28) transparent; }
+
+  /* Desktop app controls (hidden in the browser preview). */
+  .app-only { display: none; }
+  body.app .app-only { display: block; }
+  body.app #keys { display: none; }
+  .glass { background: rgba(10, 12, 22, .62); backdrop-filter: blur(10px); border: 1px solid rgba(140, 160, 230, .14); }
+  #actions {
+    position: fixed; right: 14px; top: 12px; z-index: 2;
+    font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .1em;
+    color: #8a96b4; border-radius: 999px; padding: 8px 12px 8px 10px; cursor: pointer;
+    display: none; align-items: center; gap: 8px;
+  }
+  body.app #actions { display: flex; }
+  #actions:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 2px; }
+  #actions .dot { width: 8px; height: 8px; border-radius: 50%; background: #4a5068; box-shadow: 0 0 0 2px rgba(255,255,255,.04); }
+  #actions[aria-checked="true"] { color: #ffd9a8; border-color: rgba(255, 170, 80, .45); }
+  #actions[aria-checked="true"] .dot { background: #ffaa50; box-shadow: 0 0 10px #ff9a3a; }
+  #stop-btn {
+    position: fixed; left: 14px; bottom: 26px; z-index: 2; display: none; align-items: center; gap: 7px; cursor: pointer;
+    font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .1em; color: #ffb3b3;
+    border-radius: 999px; padding: 8px 12px; border-color: rgba(255,120,120,.45);
+  }
+  body.app.speaking #stop-btn { display: flex; }
+  #stop-btn:hover, #stop-btn:focus-visible { color: #fff; background: rgba(255,90,90,.25); outline: none; }
+  #activity { position: fixed; left: 14px; top: 64px; width: min(300px, 38vw); display: none; flex-direction: column; gap: 5px; font: 12px/1.35 system-ui, sans-serif; pointer-events: none; }
+  #activity.on { display: flex; }
+  #activity .row { display: flex; gap: 8px; align-items: baseline; padding: 6px 9px; border-radius: 9px; background: rgba(14,18,36,.72); border: 1px solid rgba(140,160,230,.16); color: #b9c4e8; animation: fadein .25s; }
+  #activity .row .mk { flex: none; display: flex; width: 14px; justify-content: center; align-self: center; font-size: 14px; }
+  #activity .row.run .mk::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  #activity .row.run { border-color: rgba(120,150,255,.5); color: #dfe6ff; }
+  #activity .row.run .mk { animation: pulse 1s infinite; color: #8fb0ff; }
+  #activity .row.ok .mk { color: #7fe3b0; }
+  #activity .row.bad { border-color: rgba(255,120,120,.4); } #activity .row.bad .mk { color: #ff8f8f; }
+  #activity .row .t { flex: 1; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #activity .row time { flex: none; color: #6b779c; font-size: 10px; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(-3px); } }
+  #live-chip { position: fixed; left: 14px; top: 38px; display: none; font: 600 10px/1 ui-monospace, Consolas, monospace; letter-spacing: .12em; color: #ff9a9a; }
+  #live-chip.on { display: block; }
+  #live-chip::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  #engine { position: fixed; left: 14px; top: 14px; max-width: 58%; font: 11px/1.45 ui-monospace, Consolas, monospace; color: #59627e; }
+  #engine.warn { color: #c8a46a; }
+  #engine.err { color: #ff8a8a; }
+  #captions {
+    position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(92%, 520px);
+    font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: #c9d1ea; text-align: center;
+    pointer-events: none; transition: opacity .6s;
+  }
+  #captions p { margin: 4px 0; text-shadow: 0 1px 8px #000; }
+  #captions .who { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .12em; color: #66708f; margin-right: 6px; }
+  #captions .you { color: #9fb4ff; }
+  #captions .i { margin-right: 6px; }
+  #captions .tool { color: #8fd6a8; font-size: 12px; }
+  #captions .tool.bad, #captions .notice { color: #ffb38a; font-size: 12px; }
+  #confirm {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; background: rgba(14,18,34,.97); /* above the guide and Settings */
+    width: min(88%, 380px); padding: 18px; border-radius: 14px; color: #e8ecff;
+    font: 14px/1.45 "Segoe UI", system-ui, sans-serif; display: none;
+    border-color: rgba(255, 170, 80, .45);
+  }
+  #confirm.open { display: block; }
+  canvas { transition: opacity .8s, filter .8s; }
+  body.asleep canvas { opacity: .38; filter: saturate(.5); }
+  #wake {
+    position: fixed; left: 50%; top: 58%; transform: translateX(-50%); display: none;
+    font: 500 15px/1.4 "Segoe UI", system-ui, sans-serif; color: #b9c3e6; letter-spacing: .02em;
+    text-shadow: 0 1px 10px #000; pointer-events: none; text-align: center;
+  }
+  #wake small { display: block; margin-top: 4px; font-size: 11px; color: #66708f; letter-spacing: .06em; }
+  body.app.asleep #wake { display: block; }
+  #confirm h2 { margin: 0 0 6px; font-size: 15px; }
+  #confirm code { display: block; margin: 8px 0 14px; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.4); color: #ffd9a8; font: 12px ui-monospace, Consolas, monospace; word-break: break-word; }
+  #confirm .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+  #confirm-group { order: -1; flex: 1 1 100%; background: rgba(79,211,139,.14) !important; border-color: rgba(79,211,139,.45) !important; color: #aef5cf !important; }
+  #confirm button { font: 600 13px "Segoe UI", system-ui, sans-serif; border-radius: 8px; padding: 8px 14px; border: 1px solid rgba(140,160,230,.3); background: rgba(255,255,255,.06); color: #e8ecff; cursor: pointer; }
+  #confirm button.yes { background: #c46a1d; border-color: #e08a3a; }
+  #confirm .timer { font-size: 12px; color: #8a96b4; white-space: nowrap; }
+
+  /* Settings page */
+  #settings-btn {
+    position: fixed; right: 14px; top: 48px; z-index: 2; display: none; align-items: center; gap: 7px;
+    font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .1em;
+    color: #8a96b4; border-radius: 999px; padding: 8px 12px; cursor: pointer;
+  }
+  body.app #settings-btn { display: flex; }
+  #settings-btn:hover, #settings-btn:focus-visible { color: #e8ecff; border-color: rgba(143,176,255,.5); outline: none; }
+  #settings { position: fixed; inset: 0; z-index: 5; display: none; background: radial-gradient(1200px 600px at 20% -10%, #121a33 0%, #070a14 55%, #04060c 100%);
+    color: #d6dcf2; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  #settings.open { display: flex; flex-direction: column; }
+  #settings .top { display: flex; align-items: center; gap: 12px; padding: 14px 22px; border-bottom: 1px solid rgba(140,160,230,.1); }
+  #settings h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .02em; flex: none; }
+  #settings .pill { font: 600 11px ui-monospace, Consolas, monospace; letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.06); color: #9aa5c8; }
+  #settings .pill.ok { background: rgba(79,211,139,.14); color: #7fe3ad; }
+  #settings .pill.bad { background: rgba(255,107,107,.15); color: #ff9a9a; }
+  #settings .pill.warn { background: rgba(240,184,74,.15); color: #f0d08a; }
+  #settings .spacer { flex: 1; }
+  #settings .shell { flex: 1; display: flex; min-height: 0; }
+  #settings nav { width: 200px; flex: none; padding: 14px 10px; border-right: 1px solid rgba(140,160,230,.1); overflow-y: auto; }
+  #settings nav button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin-bottom: 4px;
+    background: transparent; border: 1px solid transparent; color: #9aa5c8; padding: 10px 12px; border-radius: 10px; }
+  #settings nav button .ic { display: flex; width: 20px; justify-content: center; font-size: 17px; }
+  #settings nav button:hover { background: rgba(255,255,255,.05); color: #e8ecff; }
+  #settings nav button[aria-selected="true"] { background: rgba(93,130,224,.18); border-color: rgba(93,130,224,.4); color: #fff; }
+  #settings nav .badge { margin-left: auto; font: 700 10px ui-monospace, Consolas, monospace; padding: 2px 6px; border-radius: 999px; background: #c24444; color: #fff; display: none; }
+  #settings nav .badge.show { display: inline-block; }
+  #settings main { flex: 1; overflow-y: auto; padding: 20px 28px 90px; }
+  #settings .panel { display: none; max-width: 720px; margin: 0 auto; }
+  #settings .panel.show { display: block; animation: fadein .18s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #settings h2 { font-size: 19px; margin: 0 0 4px; font-weight: 600; }
+  #settings .lede { color: #8794ba; margin: 0 0 18px; }
+  #settings h3 { font: 600 11px ui-monospace, Consolas, monospace; letter-spacing: .14em; color: #7f8bb0; margin: 24px 0 8px; text-transform: uppercase; }
+  .card { background: rgba(255,255,255,.035); border: 1px solid rgba(140,160,230,.12); border-radius: 14px; padding: 4px 16px; margin-bottom: 14px; }
+  .card.pad { padding: 14px 16px; }
+  #settings button { font: 600 13px "Segoe UI", system-ui, sans-serif; border-radius: 9px; padding: 7px 13px; cursor: pointer;
+    border: 1px solid rgba(140,160,230,.3); background: rgba(255,255,255,.06); color: #e8ecff; }
+  #settings button:hover { background: rgba(255,255,255,.12); }
+  #settings button:focus-visible, #settings select:focus-visible, #settings input:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 2px; }
+  #settings button.primary { background: #2c4fa8; border-color: #5d82e0; }
+  #settings button.primary:hover { background: #3860c4; }
+  #settings button.danger { border-color: rgba(255,107,107,.4); color: #ffb3b3; }
+  #settings button:disabled { opacity: .5; cursor: default; }
+  #checks { list-style: none; margin: 14px 0 0; padding: 0; }
+  #checks li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 6px; border-radius: 11px;
+    background: rgba(255,255,255,.035); border: 1px solid rgba(140,160,230,.1); }
+  #checks .mark { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; flex: none; background: #4a5068; }
+  #checks .ok .mark { background: #4fd38b; box-shadow: 0 0 8px #2fa66a; }
+  #checks .warn .mark { background: #f0b84a; box-shadow: 0 0 8px #b98a2a; }
+  #checks .fail .mark { background: #ff6b6b; box-shadow: 0 0 8px #c24444; }
+  #checks .body { flex: 1; min-width: 0; }
+  #checks .name { font-weight: 600; }
+  #checks .detail { color: #9aa5c8; font-size: 13px; word-break: break-word; }
+  #checks .fail .detail { color: #ffb3b3; }
+  #checks .warn .detail { color: #f0d08a; }
+  #check-summary { margin-top: 12px; font-weight: 600; }
+  #check-summary.ok { color: #7fe3ad; }
+  #check-summary.bad { color: #ff9a9a; }
+  .field { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid rgba(140,160,230,.08); }
+  .field:last-child { border-bottom: 0; }
+  .field > label { flex: 1; font-weight: 500; }
+  .field small { display: block; color: #7f8bb0; font-size: 12px; font-weight: 400; margin-top: 1px; }
+  #settings select, #settings input[type=text] { background: #0d1120; color: #e8ecff; border: 1px solid rgba(140,160,230,.3);
+    border-radius: 9px; padding: 7px 9px; font: 13px "Segoe UI", system-ui, sans-serif; min-width: 180px; }
+  #settings input[type=time], #settings textarea { background: #0d1120; color: #e8ecff; border: 1px solid rgba(140,160,230,.3); color-scheme: dark;
+    border-radius: 9px; padding: 7px 9px; font: 13px/1.5 "Segoe UI", system-ui, sans-serif; }
+  #settings textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+  #settings textarea:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 2px; }
+  #settings [hidden] { display: none !important; }
+  .field.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  #r-error { color: #ff9a9a; margin: 10px 0; } #r-error:empty { display: none; }
+  #r-days { margin-left: auto; } #settings #r-days button { padding: 6px 9px; }
+  #settings #r-days button[aria-pressed="true"] { background: rgba(93,130,224,.35); color: #fff; }
+  #r-new { margin-bottom: 14px; } #r-form .btnrow { margin-top: 12px; }
+  #settings input[type=range] { width: 180px; accent-color: #6d8ee8; }
+  #settings input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 42px; height: 24px; border-radius: 999px; flex: none;
+    background: #232a45; border: 1px solid rgba(140,160,230,.3); position: relative; cursor: pointer; transition: background .18s; margin: 0; }
+  #settings input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+    background: #9aa5c8; transition: left .18s, background .18s; }
+  #settings input[type=checkbox]:checked { background: #3b63d1; border-color: #6d8ee8; }
+  #settings input[type=checkbox]:checked::after { left: 20px; background: #fff; }
+  #settings input:disabled { opacity: .45; cursor: default; }
+  #settings .presets { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; font-size: 12px; color: #8794ba; }
+  #settings .presets button { padding: 5px 12px; font-size: 12px; }
+  .seg { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid rgba(140,160,230,.3); flex: none; }
+  #settings .seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 11px; font-weight: 600; font-size: 12px; color: #8794ba; }
+  #settings .seg button + button { border-left: 1px solid rgba(140,160,230,.2); }
+  #settings .seg button[aria-pressed="true"].allow { background: rgba(79,211,139,.22); color: #8ff0bd; }
+  #settings .seg button[aria-pressed="true"].ask { background: rgba(240,184,74,.2); color: #f6d58f; }
+  #settings .seg button[aria-pressed="true"].block { background: rgba(255,107,107,.2); color: #ffa5a5; }
+  .field .ic { display: flex; align-items: center; justify-content: center; font-size: 18px; width: 34px; height: 34px; border-radius: 10px; flex: none; color: #a9bdf5; background: rgba(93,130,224,.12); }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+  #settings .note { color: #7f8bb0; font-size: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #settings .chips button { padding: 5px 10px; border-radius: 999px; font-size: 12px; }
+  #restart-bar { display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 7; padding: 10px 14px; border-radius: 12px;
+    background: #2b2412; border: 1px solid rgba(240,184,74,.5); align-items: center; gap: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+  #restart-bar.show { display: flex; }
+  #settings-msg { position: fixed; right: 22px; bottom: 22px; z-index: 6; padding: 8px 14px; border-radius: 10px; background: #172044;
+    border: 1px solid rgba(93,130,224,.5); color: #dfe6ff; font-size: 13px; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
+  #settings-msg.show { opacity: 1; transform: none; }
+  /* Guide: what to say, next to Settings */
+  #guide-btn {
+    position: fixed; right: 14px; top: 84px; z-index: 2; display: none; align-items: center; gap: 7px;
+    font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .1em;
+    color: #8a96b4; border-radius: 999px; padding: 8px 12px; cursor: pointer;
+  }
+  body.app #guide-btn { display: flex; }
+  #guide-btn:hover, #guide-btn:focus-visible { color: #e8ecff; border-color: rgba(143,176,255,.5); outline: none; }
+  #guide { position: fixed; inset: 0; z-index: 5; display: none; flex-direction: column; color: #d6dcf2; font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 20% -10%, #121a33 0%, #070a14 55%, #04060c 100%); }
+  #guide.open { display: flex; }
+  #guide .top { display: flex; align-items: center; gap: 12px; padding: 14px 22px; border-bottom: 1px solid rgba(140,160,230,.1); }
+  #guide h1 { font-size: 17px; margin: 0; font-weight: 600; flex: none; }
+  #guide-find { flex: 1; max-width: 420px; min-width: 0; margin: 0 auto; background: #0d1120; color: #e8ecff; border: 1px solid rgba(140,160,230,.3); border-radius: 9px; padding: 8px 12px; font: inherit; }
+  #guide button { font: 600 13px "Segoe UI", system-ui, sans-serif; border-radius: 9px; padding: 7px 13px; cursor: pointer; border: 1px solid rgba(140,160,230,.3); background: rgba(255,255,255,.06); color: #e8ecff; }
+  #guide button:hover { background: rgba(255,255,255,.12); }
+  #guide button:focus-visible, #guide-find:focus-visible { outline: 2px solid #8fb0ff; outline-offset: 2px; }
+  #guide .shell { flex: 1; display: flex; min-height: 0; }
+  #guide nav { width: 200px; flex: none; padding: 14px 10px; border-right: 1px solid rgba(140,160,230,.1); overflow-y: auto; }
+  #guide nav button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin-bottom: 2px; background: transparent; border-color: transparent; color: #9aa5c8; padding: 9px 12px; }
+  #guide nav button .i { width: 20px; font-size: 17px; }
+  #guide main { flex: 1; overflow-y: auto; padding: 20px 28px 80px; }
+  #guide section { max-width: 760px; margin: 0 auto 34px; scroll-margin-top: 20px; }
+  #guide h2 { font-size: 19px; margin: 0 0 2px; font-weight: 600; }
+  #guide .tip { color: #9aa5c8; margin: 0 0 12px; }
+  #guide .row { display: grid; grid-template-columns: 180px 1fr; gap: 4px 18px; padding: 13px 0; border-top: 1px solid rgba(140,160,230,.12); }
+  #guide .do { font-weight: 600; }
+  #guide .say { color: #aecbff; font-weight: 600; }
+  #guide .also { color: #9aa5c8; margin-top: 3px; }
+  #guide .also b { font-weight: 600; color: #7f8bb0; }
+  #guide .also q { color: #c9d3f0; white-space: nowrap; } #guide .also q:not(:last-child) { margin-right: 10px; }
+  #guide .more { color: #f0d08a; font-size: 13px; margin-top: 4px; }
+  #guide ol, #guide ul { margin: 8px 0 0; padding-left: 22px; } #guide li { margin-bottom: 7px; }
+  #guide li b { color: #e8ecff; }
+  #guide [hidden] { display: none !important; }
+  #guide-none { text-align: center; color: #9aa5c8; margin-top: 60px; }
+  @media (max-width: 640px) {
+    #guide .shell { flex-direction: column; }
+    #guide nav { width: auto; display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(140,160,230,.1); padding: 8px; }
+    #guide nav button { width: auto; flex: none; white-space: nowrap; }
+    #guide main { padding: 16px 14px 60px; } #guide .top { padding: 12px 14px; }
+    #guide .row { grid-template-columns: 1fr; } #guide .also q { white-space: normal; }
+    #guide h1 { font-size: 15px; }
+    #settings .shell { flex-direction: column; }
+    #settings nav { width: auto; display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(140,160,230,.1); padding: 8px; }
+    #settings nav button { width: auto; flex: none; margin: 0 4px 0 0; white-space: nowrap; }
+    #settings main { padding: 16px 14px 90px; }
+    .field { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<!-- Icons: Lucide (https://lucide.dev), ISC licence, see lucide-LICENSE.txt -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+  <symbol id="i-alarm-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M6.38 18.7 4 21"/><path d="M17.64 18.67 20 21"/></symbol>
+  <symbol id="i-app-window" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/></symbol>
+  <symbol id="i-calculator" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-folder-input" viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+  <symbol id="i-life-buoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></symbol>
+  <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+  <symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-mouse-pointer-click" viewBox="0 0 24 24"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></symbol>
+  <symbol id="i-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"/><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+  <symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
+<canvas id="c" aria-label="Neo audio visualizer"></canvas>
+<div id="hud" role="status" aria-live="polite"><b id="st">idle</b> · <span id="src">connecting…</span> · <span id="fps">–</span></div>
+<button id="actions" class="glass" role="switch" aria-checked="false" title="Actions off: Neo only talks. Click to let Neo do things on this PC.">
+  <span class="dot"></span><span id="actions-label">ACTIONS OFF</span></button>
+<div id="live-chip" role="status"></div>
+<div id="engine" class="app-only" role="status"></div>
+<div id="activity" class="app-only" aria-label="What Neo is doing"></div>
+<div id="captions" class="app-only" aria-live="polite"></div>
+<div id="wake" role="status">Say “Hello Neo”<small>SLEEPING · ignoring everything else until then</small></div>
+<div id="confirm" class="glass" role="alertdialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Neo wants to do this</h2>
+  <code id="confirm-what" style="white-space:pre-wrap;overflow-wrap:anywhere"></code>
+  <small id="confirm-hint" style="display:block;margin:-6px 0 12px;color:#7f8bb0"></small>
+  <div class="row"><span class="timer" id="confirm-timer"></span><span style="flex:1"></span>
+    <button id="confirm-no">Don't</button><button id="confirm-always" hidden>Always</button><button id="confirm-group" hidden></button><button id="confirm-yes" class="yes">Allow</button></div>
+</div>
+<button id="stop-btn" class="glass" title="Stop talking (or press Esc, or say “stop”)"><svg class="i solid" aria-hidden="true"><use href="#i-square"/></svg>STOP</button>
+<button id="settings-btn" class="glass" title="Settings, permissions and a check that everything works"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>SETTINGS</button>
+<button id="guide-btn" class="glass" title="What you can say to Neo, with examples"><svg class="i" aria-hidden="true"><use href="#i-circle-question-mark"/></svg>GUIDE</button>
+<div id="guide" role="dialog" aria-labelledby="guide-title" aria-modal="true">
+  <div class="top"><h1 id="guide-title">How to use Neo</h1>
+    <input id="guide-find" type="search" placeholder="Search, e.g. volume or YouTube" aria-label="Search the guide">
+    <button id="guide-close" aria-label="Close the guide">Close <svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="shell"><nav id="guide-nav" aria-label="Guide sections"></nav>
+  <main id="guide-main" tabindex="-1">
+    <section id="g-start" data-intro><h2>Start here</h2>
+      <ol><li>Say <b>“<span id="guide-wake">Hello Neo</span>”</b> to wake Neo.</li>
+        <li>Turn <b>Actions</b> on (top right) if you want Neo to do things on this PC. When it is off, Neo only talks.</li>
+        <li>Say what you want in one sentence, for example <b>“open Chrome”</b>.</li>
+        <li>Say <b>“stop”</b> at any time to make Neo stop.</li></ol></section>
+    <section id="g-tips" data-intro><h2>What words to use</h2>
+      <ul><li><b>Start with what to do, then name the thing:</b> open, close, play, search, type, set, turn on, turn off.</li>
+        <li><b>You don't need exact words.</b> “Start Chrome”, “launch Chrome” and “can you open Chrome for me” all do the same.</li>
+        <li><b>Use names, not “it”.</b> “Close Notepad” is clearer than “close it”.</li>
+        <li><b>Join steps with “and”.</b> “Open YouTube and play lofi music.”</li>
+        <li><b>Speak in one go,</b> at your normal speed. A long pause can end the sentence.</li>
+        <li><b>Made a mistake?</b> Say <b>“undo”</b>. It puts back most changes, such as volume, lists, settings and files.</li></ul></section>
+    <div id="guide-rows"></div>
+    <section id="g-help" data-intro><h2>If something doesn't work</h2>
+      <ul><li><b>Neo talks but does nothing:</b> turn Actions on.</li>
+        <li><b>Neo doesn't answer:</b> say the wake words again. Check the microphone in Settings › Status.</li>
+        <li><b>Neo heard the wrong words:</b> the words it heard are shown on screen. Say it again, closer to the microphone, or in a shorter sentence.</li>
+        <li><b>A card asks for permission:</b> choose Allow or Don't. Change what Neo asks about in Settings › Permissions.</li>
+        <li><b>Neo always asks</b> before it shuts down the PC, moves or deletes files, or empties the Recycle Bin.</li></ul></section>
+    <p id="guide-none" hidden>Nothing in the guide matches that. Try a shorter word, or just ask Neo.</p>
+  </main></div>
+</div>
+<!-- Every example here is checked by crates/neo-agent/tests/phrasings.rs; "ai" rows need the language model. -->
+<script type="application/json" id="guide-data">[
+{"id":"apps","icon":"rocket","name":"Apps","tip":"Use the app's everyday name. If it is already open, Neo brings it to the front.","rows":[
+  {"do":"Open an app","say":"open Chrome","also":["start Chrome","launch Chrome","fire up Chrome","I need Chrome","bring up Chrome","can you open Chrome for me"]},
+  {"do":"Close an app","say":"close Chrome","also":["quit Chrome","exit Chrome","shut down Chrome","get rid of Chrome"]},
+  {"do":"Switch to an app","say":"switch to Chrome","also":["go to Notepad"]},
+  {"do":"Do several things at once","say":"open Notepad and type hello","also":["open Chrome and go to YouTube","open terminal and type ipconfig and press enter"],"note":"Join up to six steps with “and” or “then”."}]},
+{"id":"youtube","icon":"play","name":"YouTube & music","tip":"Say the channel or song name, then “channel”, “song” or “on YouTube”, so Neo knows where to look.","rows":[
+  {"do":"Play a channel's newest video","say":"play a video from the Deshbhakt channel","also":["open YouTube and play video of Deshbhakt channel","play the latest video from the Deshbhakt channel","watch the Deshbhakt channel"]},
+  {"do":"Play a song or video","say":"play lofi music on YouTube","also":["open YouTube and play lofi music","play the song Perfect","watch cooking videos on YouTube"]},
+  {"do":"Search, or just open a channel","say":"search YouTube for cooking","also":["find cooking on YouTube","open the Deshbhakt channel","open YouTube"]},
+  {"do":"Pause and carry on","say":"pause the music","also":["pause the video","stop the music","resume the music","keep playing"]},
+  {"do":"Change the song","say":"next song","also":["skip this song","play something else","previous song"]},
+  {"do":"Find out what's playing","say":"what song is this","also":["what's playing","who sings this"]}]},
+{"id":"sound","icon":"volume-2","name":"Sound & screen","tip":"Give a number from 0 to 100, or just say up or down.","rows":[
+  {"do":"Change the volume","say":"turn up the volume","also":["louder","volume down","make it quieter","it's too loud","set the volume to 50","half volume"]},
+  {"do":"Mute","say":"mute","also":["turn off the sound","mute the laptop","unmute","turn the sound back on"]},
+  {"do":"Change the brightness","say":"increase the brightness","also":["make the screen brighter","it's too dark","dim the screen","brightness 40"]},
+  {"do":"Take a screenshot","say":"take a screenshot","also":["capture the screen","screenshot this","grab a screenshot"]},
+  {"do":"Use the camera","say":"take a photo","also":["take a selfie","what do you see"]}]},
+{"id":"windows","icon":"app-window","name":"Windows & PC","tip":"“This window” means the one in front.","rows":[
+  {"do":"Resize a window","say":"maximize this window","also":["make this window bigger","minimize Chrome","hide this window","put this window on the left"]},
+  {"do":"See the desktop","say":"show the desktop","also":["minimize everything","go to the desktop"]},
+  {"do":"Lock the PC","say":"lock my PC","also":["lock the screen","lock my laptop"]},
+  {"do":"Check the battery","say":"how much battery is left","also":["battery level","is my laptop charging"]},
+  {"do":"Wi-Fi and Bluetooth","say":"turn on Bluetooth","also":["Bluetooth off","turn off wifi","disconnect the wifi"]},
+  {"do":"Windows settings","say":"turn on dark mode","also":["switch to light mode","turn on do not disturb","turn off night light","turn on battery saver","mute my microphone"],"note":"After muting the microphone Neo can't hear you. Use the microphone key on your keyboard to turn it back on."}]},
+{"id":"web","icon":"globe","name":"Web & questions","tip":"“Search for” gives you an answer. “Open” or “go to” shows the website.","rows":[
+  {"do":"Look something up","say":"search for black holes","also":["google black holes","look up black holes","find information about black holes"]},
+  {"do":"Open a website","say":"go to YouTube","also":["open Gmail","take me to YouTube","visit github.com"]},
+  {"do":"Weather","say":"what's the weather","also":["will it rain tomorrow","do I need an umbrella","how hot is it in Pune","weather report"],"note":"Say “my city is Pune” once and Neo remembers it."},
+  {"do":"Time and date","say":"what time is it","also":["tell me the date","what day is it today"]},
+  {"do":"Ask anything","say":"why is the sky blue","also":["explain how bluetooth works"],"ai":true}]},
+{"id":"type","icon":"keyboard","name":"Typing & editing","tip":"Click where the text should go first, or name the app.","rows":[
+  {"do":"Type something","say":"type good morning","also":["write good morning","type hello in Notepad","put hello in Notepad"]},
+  {"do":"Punctuation","say":"type hello comma new line how are you question mark","also":["type sam at example dot com"]},
+  {"do":"Erase","say":"erase the last word","also":["delete the last two words","erase that","clear everything"]},
+  {"do":"Correct a word","say":"replace good with great","also":["change good to great","capitalize the last word"]},
+  {"do":"Copy, paste, save","say":"copy this","also":["select all","paste it","save this file","undo typing"]},
+  {"do":"Improve your text","say":"fix the spelling","also":["make it more polite","make it shorter"],"ai":true}]},
+{"id":"page","icon":"mouse-pointer-click","name":"Clicking & scrolling","tip":"Read out the word on the button. If it has no words, say “show numbers”.","rows":[
+  {"do":"Click something","say":"click Save","also":["press the save button","choose Save","tap on login","click the magnifying glass"]},
+  {"do":"Click by number","say":"show numbers","also":["click 5","click the second video","open the third link"]},
+  {"do":"Scroll","say":"scroll down","also":["scroll down a bit","move down the page","scroll up","go to the top"]},
+  {"do":"Go back","say":"go back","also":["take me back","previous page","go forward"]},
+  {"do":"Browser tabs","say":"open a new tab","also":["close this tab","next tab","refresh the page"]}]},
+{"id":"remind","icon":"alarm-clock","name":"Alarms & reminders","tip":"Say am or pm. The PC must be on, awake and not muted.","rows":[
+  {"do":"Set an alarm","say":"wake me up at 6 am","also":["set an alarm for 6 am","I need to wake up at 6 am","set an alarm for 6 am every weekday"],"note":"When it rings, just say “stop” or “snooze”."},
+  {"do":"Set a reminder","say":"remind me to call mom at 6 pm","also":["remind me in 10 minutes to call mom","set a reminder to call mom at 6 pm","don't let me forget to call mom at 6 pm"]},
+  {"do":"Set a timer","say":"set a timer for 5 minutes","also":["5 minute timer","count down 5 minutes"]},
+  {"do":"Cancel an alarm","say":"cancel my alarm","also":["cancel my 6 am alarm"]}]},
+{"id":"lists","icon":"list-checks","name":"Lists & notes","tip":"Name the list: shopping list, to-do list, or any name you like.","rows":[
+  {"do":"Add to a list","say":"add milk and eggs to my shopping list","also":["put milk on my shopping list","I need to add milk to my shopping list"]},
+  {"do":"Hear a list","say":"what's on my shopping list","also":["read my to-do list","show my shopping list"]},
+  {"do":"Finish or remove","say":"mark call Sam as done","also":["take milk off my shopping list","clear my shopping list"]},
+  {"do":"Write a note","say":"take a note that the spare key is in the drawer","also":["note down buy a gift","make a note to buy a gift"]},
+  {"do":"Make Neo remember","say":"remember that my locker code is on the blue card","also":["call me Sam"]}]},
+{"id":"sums","icon":"calculator","name":"Sums & conversions","tip":"Say it the way you would ask a person.","rows":[
+  {"do":"Sums","say":"what's 18 percent of 2400","also":["5 plus 3","how much is 20 times 4","split 1200 between 4 people"]},
+  {"do":"Units","say":"convert 5 miles to kilometres","also":["how many pounds is 10 kg","5 miles in km"]},
+  {"do":"Money","say":"convert 100 dollars to rupees","also":["how much is 50 dollars in rupees"]},
+  {"do":"Spelling","say":"how do you spell necessary","also":["spell necessary"]}]},
+{"id":"files","icon":"folder","name":"Files","tip":"Neo works in Documents, Downloads and Desktop. Deleted files go to the Recycle Bin.","rows":[
+  {"do":"Make a folder","say":"create a folder called Trips","also":["make a new folder called Trips","new folder called Trips"]},
+  {"do":"Find a file","say":"find my resume file","also":["where is my lease pdf"],"ai":true},
+  {"do":"Read a document for you","say":"summarise the lease pdf","also":["what does it say about rent"],"ai":true},
+  {"do":"Empty the Recycle Bin","say":"empty the recycle bin","also":[],"note":"Neo always asks first, because this can't be undone."}]}
+]</script>
+<div id="settings" role="dialog" aria-labelledby="settings-title" aria-modal="true">
+  <div class="top"><h1 id="settings-title">Settings</h1><span id="top-pill" class="pill">checking…</span><span class="spacer"></span>
+    <button id="settings-close" aria-label="Close settings">Close <svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="shell">
+  <nav role="tablist" aria-label="Settings sections">
+    <button role="tab" data-tab="status" aria-selected="true"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg></span>Status<span class="badge" id="status-badge"></span></button>
+    <button role="tab" data-tab="permissions" aria-selected="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span>Permissions</button>
+    <button role="tab" data-tab="voice" aria-selected="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></span>Voice &amp; listening</button>
+    <button role="tab" data-tab="personality" aria-selected="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-sparkles"/></svg></span>Personality</button>
+    <button role="tab" data-tab="routines" aria-selected="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></span>Routines</button>
+    <button role="tab" data-tab="awareness" aria-selected="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></span>Awareness</button>
+    <button role="tab" data-tab="app" aria-selected="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></span>App</button>
+  </nav>
+  <main>
+   <section class="panel show" data-panel="status" role="tabpanel">
+    <h2>Is everything running?</h2>
+    <p class="lede">One click checks the language model, speech, microphone, camera, and the helpers, and fixes what it can.</p>
+    <div class="card pad">
+      <div class="btnrow"><button id="check-run" class="primary">Check everything</button></div>
+      <div id="check-summary" role="status"></div>
+      <ul id="checks" aria-live="polite"></ul>
+    </div>
+    <h3>Windows privacy</h3>
+    <div class="card pad"><div class="note" style="margin-bottom:8px">Only you can change these. The buttons open the right Windows page.</div>
+      <div class="btnrow">
+        <button data-open="ms-settings:privacy-microphone">Microphone access</button>
+        <button data-open="ms-settings:privacy-webcam">Camera access</button>
+        <button data-open="ms-settings:sound">Sound devices</button>
+      </div></div>
+   </section>
+
+   <section class="panel" data-panel="permissions" role="tabpanel">
+    <h2>What Neo may do</h2>
+    <p class="lede">Decide here once instead of a popup every time. The <b>Actions</b> switch (top right of the main window) must be on for Neo to do any of these. Anything Neo reads from a web page or the screen never gets a free pass: those still ask.</p>
+    <div class="presets" role="group" aria-label="Quick presets">
+      <span>Quick setup:</span>
+      <button data-preset="handsoff" title="Allow everything except shutting down and moving files">Hands-off</button>
+      <button data-preset="balanced" title="Safe things allowed; typing, clicking and closing ask first">Balanced</button>
+      <button data-preset="careful" title="Ask before every action">Ask every time</button>
+    </div>
+    <div class="card" id="perms"></div>
+    <div class="note">“Ask” shows a card with exactly what will happen. Shutting down and moving files can never be set to “Always allow”.</div>
+   </section>
+
+   <section class="panel" data-panel="voice" role="tabpanel">
+    <h2>Voice &amp; listening</h2>
+    <p class="lede">How Neo sounds, and when it listens.</p>
+    <h3>Neo's voice</h3>
+    <div class="card">
+      <div class="field"><label for="s-voice">Voice</label><select id="s-voice"></select></div>
+      <div class="field"><label for="s-fx">Effect</label><select id="s-fx"></select></div>
+      <div class="field"><label for="s-speed">Speed <small id="s-speed-val"></small></label><input id="s-speed" type="range" min="0.7" max="1.4" step="0.05"></div>
+    </div>
+    <h3>Listening</h3>
+    <div class="card">
+      <div class="field"><label for="s-wake-on">Wait for the wake word<small>Off: Neo answers anything it hears</small></label><input id="s-wake-on" type="checkbox"></div>
+      <div class="field"><label for="s-wake">Wake word<small>Say “please stop” three times to put Neo back to sleep</small></label><input id="s-wake" type="text" maxlength="40" spellcheck="false"></div>
+      <div class="field"><label for="s-interrupt">Let me talk over Neo<small>Needs headphones. Off: the mic is muted while Neo speaks (you can still say “stop”)</small></label><input id="s-interrupt" type="checkbox"></div>
+    </div>
+   </section>
+
+   <section class="panel" data-panel="personality" role="tabpanel">
+    <h2>Personality</h2>
+    <p class="lede">The sounds Neo makes and how chatty it is.</p>
+    <div class="card">
+      <div class="field"><label for="s-sounds">System sounds<small>Start-up, shutdown, wake, action done or failed, confirmation, stop</small></label><input id="s-sounds" type="checkbox"></div>
+      <div class="field"><label>Preview<small>Click to hear each one</small></label><span id="s-preview" class="chips">
+        <button data-s="boot" class="pv">Start</button><button data-s="wake" class="pv">Wake</button><button data-s="sleep" class="pv">Sleep</button><button data-s="done" class="pv">Done</button><button data-s="error" class="pv">Error</button><button data-s="confirm" class="pv">Ask</button><button data-s="shutdown" class="pv">Quit</button><button data-s="whistle" class="pv">Whistle</button></span></div>
+      <div class="field"><label for="s-chatter">Chats when quiet<small>After a quiet spell Neo may chat, whistle, or ask a gaming or cybersecurity question (only while awake)</small></label>
+        <select id="s-chatter"><option value="off">Off</option><option value="rare">Rarely (10 min)</option><option value="normal">Sometimes (4 min)</option><option value="often">Often (2 min)</option></select></div>
+      <div class="field"><label for="s-chats">Remember our conversations<small>Lets Neo bring up things from earlier days. Kept as text on this PC only; never what you have it type</small></label><input id="s-chats" type="checkbox"></div>
+      <div class="field"><label>Forget our conversations<small id="s-forget-msg">Deletes everything remembered from past chats. Can't be undone</small></label><span class="chips"><button id="s-forget" class="pv">Forget all</button></span></div>
+    </div>
+   </section>
+
+   <section class="panel" data-panel="routines" role="tabpanel">
+    <h2>Routines</h2>
+    <p class="lede">Several commands under one name. Say the name (“good night”) or let a routine run by itself at a set time. Each step follows your Permissions.</p>
+    <div id="routines"></div>
+    <button id="r-new" class="primary">New routine</button>
+    <form id="r-form" class="card pad" hidden>
+      <h3 id="r-title" style="margin-top:0">New routine</h3>
+      <div class="field"><label for="r-name">Name<small>What you say to run it</small></label><input id="r-name" type="text" maxlength="40" spellcheck="false" placeholder="movie time"></div>
+      <div class="field stack"><label for="r-steps">Steps, one per line<small>Short commands Neo knows: “pause the music”, “set the volume to 30”, “open Spotify”, “what's the weather”, or “say Enjoy the film”</small></label><textarea id="r-steps" rows="5" spellcheck="false"></textarea></div>
+      <div class="field"><label for="r-auto">Run by itself<small>Skipped if the PC is off or asleep at that time</small></label><input id="r-auto" type="checkbox"></div>
+      <div id="r-when" class="field" hidden><input id="r-at" type="time" aria-label="Time"><div id="r-days" class="seg" role="group" aria-label="Days"></div></div>
+      <p id="r-error" role="alert"></p>
+      <div class="btnrow"><button type="submit" class="primary">Save</button><button type="button" id="r-cancel">Cancel</button></div>
+    </form>
+    <div id="reminders-box" hidden><h3>Repeating reminders</h3><div class="card" id="reminders"></div></div>
+    <p class="note">By voice: “when I say movie time, dim the screen and pause the music” · “run good night every day at 11 pm” · “remind me every day at 9 am to take my medicine”</p>
+   </section>
+
+   <section class="panel" data-panel="awareness" role="tabpanel">
+    <h2>Awareness</h2>
+    <p class="lede">Let Neo keep up with your screen or camera, so “what's this error?” or “what am I holding?” needs no wait. Nothing is saved: the screen is read as text and camera frames stay in memory. A red indicator shows while these run. They need Screen / Camera set to “Always allow” in Permissions.</p>
+    <div class="card">
+      <div class="field"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg></span><label for="s-live-screen">Live screen<small>Reads the text of the window you're using every few seconds</small></label><input id="s-live-screen" type="checkbox"></div>
+      <div class="field"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg></span><label for="s-live-camera">Live camera<small>Keeps the camera on and describes what it sees when something changes (uses the vision model, so answers can be a little slower)</small></label><input id="s-live-camera" type="checkbox"></div>
+    </div>
+   </section>
+
+   <section class="panel" data-panel="app" role="tabpanel">
+    <h2>App</h2>
+    <p class="lede">How the window behaves.</p>
+    <div class="card">
+      <div class="field"><label for="s-auto">Start with Windows<small id="s-auto-note">Neo starts quietly in the tray when you sign in, ready for the wake word</small></label><input id="s-auto" type="checkbox"></div>
+      <div class="field"><label for="s-stopkey">Stop shortcut<small id="s-stopkey-note">Works in any app: Neo stops talking and drops what it was doing</small></label><select id="s-stopkey"></select></div>
+      <div class="field"><label for="s-quit">Closing the window quits Neo<small>Off: the window hides and Neo keeps listening from the tray icon (bottom-right of the taskbar)</small></label><input id="s-quit" type="checkbox"></div>
+      <div class="field"><label>Quit<small>Stops everything Neo started, and unloads its models from memory</small></label><button id="quit-now" class="danger">Quit Neo now</button></div>
+    </div>
+    <div class="note" id="settings-where"></div>
+   </section>
+  </main></div>
+  <div id="restart-bar"><span>Voice and wake word changes apply after a restart.</span><button id="restart-now" class="primary">Restart Neo</button></div>
+  <div id="settings-msg" role="status"></div>
+</div>
+<div id="keys"><kbd>M</kbd> quality · <kbd>S</kbd> speak · <kbd>T</kbd> think · <kbd>D</kbd> demo · <kbd>F</kbd> fullscreen</div>
+
+<!--
+  Particle sphere. Every dot is a point on a latitude grid of a unit sphere; the vertex shader
+  folds the surface with domain-warped simplex noise, pushes it out by the audio spectrum
+  (bass at the bottom, treble at the top), rotates it, and colours it by height with the
+  current state's palette. Dots are additive, so where the surface turns edge-on the dots
+  stack up and the silhouette glows, the same thing that makes the reference image read as 3D.
+-->
+<script id="vs" type="x-shader/x-vertex">#version 300 es
+precision highp float;
+in vec3 aDir;      // unit direction on the sphere
+in vec2 aRnd;      // two per-particle randoms in 0..1
+uniform float uPhase, uTime, uEnergy, uOnset, uDpr, uSize;
+uniform float uListen, uThink, uSpeak, uAct, uErr;
+uniform vec3 uTop, uMid, uBot;
+uniform vec2 uAspect;
+uniform sampler2D uBands;  // 64x2: row 0 = Neo's voice, row 1 = mic
+out vec3 vCol;
+out float vAlpha;
+
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+float snoise(vec3 v) {  // Ashima Arts 3D simplex noise (MIT)
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+
+mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0, -s, 0, 1, 0, s, 0, c); }
+mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1, 0, 0, 0, c, s, 0, -s, c); }
+
+void main() {
+  vec3 d = aDir;
+  float ph = uPhase;
+
+  // Folded surface: two octaves, the second warped by the first (the "fabric" look).
+  float n1 = snoise(d * 1.25 + vec3(0.0, ph * 0.11, ph * 0.07));
+  float n2 = snoise(d * 3.1 + vec3(n1 * 0.9) + vec3(ph * 0.19, 0.0, -ph * 0.13));
+  float disp = 0.11 * n1 + 0.055 * n2;
+  disp *= 1.0 + 0.8 * uThink + 0.6 * uEnergy;
+
+  // Spectrum: latitude picks the band, low frequencies at the bottom.
+  float u = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+  float bx = 0.03 + u * 0.82;
+  float bOut = texture(uBands, vec2(bx, 0.25)).r;
+  float bIn = texture(uBands, vec2(bx, 0.75)).r;
+  float voice = bOut * uSpeak + bIn * max(uListen, 0.25);
+  disp += voice * (0.075 + 0.05 * n1 + 0.035 * n2);
+
+  // Speaking: latitude ripples travelling down the sphere. Acting: a pulse band sweeping up.
+  disp += uSpeak * (0.015 + 0.05 * uEnergy) * sin(d.y * 13.0 - uTime * 6.5 + n1 * 2.0);
+  disp += uAct * 0.06 * exp(-pow((d.y - (fract(uTime * 0.6) * 2.4 - 1.2)) * 5.0, 2.0));
+  disp += uOnset * 0.03 * n2;
+  // Error: high-frequency jitter.
+  disp += uErr * 0.03 * snoise(d * 9.0 + uTime * 4.0);
+
+  // Loose particles: ~12% drift off the surface, more with energy (the spray in the reference).
+  float loose = smoothstep(0.88, 1.0, aRnd.x);
+  float drift = loose * (0.04 + 0.22 * aRnd.y) * (0.6 + 0.9 * uEnergy + 0.6 * uThink + 0.5 * voice);
+  vec3 jitter = vec3(snoise(d * 5.0 + ph * 0.3), snoise(d * 5.0 + 17.0 + ph * 0.3), snoise(d * 5.0 + 31.0 + ph * 0.3));
+
+  vec3 p = d * (1.0 + disp + drift) + loose * jitter * 0.05;
+  mat3 R = rotX(0.32 + 0.06 * sin(ph * 0.13)) * rotY(ph * 0.16);
+  p = R * p;
+  vec3 n = R * d;
+
+  // Perspective.
+  float camD = 3.4;
+  float w = camD - p.z;
+  float persp = camD / w;
+  vec2 s = p.xy * persp * 0.56;
+  gl_Position = vec4(s * uAspect, 0.0, 1.0);
+  gl_PointSize = uSize * uDpr * persp * (1.0 - 0.35 * loose) * (1.0 + 0.6 * step(0.996, aRnd.y));
+
+  // Colour: palette by screen height, crests brighter, back side dimmer, rim from stacking.
+  float h = clamp(p.y * 0.75, -1.0, 1.0);
+  vec3 col = h > 0.0 ? mix(uMid, uTop, h) : mix(uMid, uBot, -h);
+  float crest = smoothstep(-0.02, 0.14, disp);
+  float facing = n.z;                      // +1 towards the viewer
+  float rim = 1.0 - abs(facing);
+  float bright = 0.55 + 0.9 * crest + 0.9 * rim * rim + 0.9 * voice;
+  bright *= mix(0.45, 1.0, smoothstep(-0.6, 0.4, facing));
+  bright *= 0.85 + 0.5 * uEnergy;
+  // Sparkles: a few white-hot dots that twinkle.
+  float spark = step(0.996, aRnd.y) * (0.5 + 0.5 * sin(uTime * (2.0 + 4.0 * aRnd.x) + aRnd.x * 60.0));
+  col = mix(col, vec3(1.0), spark * 0.8);
+  vCol = col * bright;
+  vAlpha = (0.9 - 0.35 * loose) + spark;
+}
+</script>
+
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision mediump float;
+in vec3 vCol;
+in float vAlpha;
+out vec4 fragColor;
+void main() {
+  float r = length(gl_PointCoord - 0.5);
+  float a = smoothstep(0.5, 0.15, r) * vAlpha;
+  if (a < 0.01) discard;
+  fragColor = vec4(vCol * a, 1.0);  // additive (ONE, ONE)
+}
+</script>
+
+<script>
+"use strict";
+// ---- Meter wire format: mirrors neo_core::AudioMeter::to_bytes (149 bytes, little-endian). ----
+const WIRE = 4 + 1 + 16 + 64 + 64;
+const STATES = ["idle", "listening", "thinking", "speaking", "acting", "error"];
+// Palettes (top, middle, bottom). Idle is the reference look: blue → violet → ember.
+// Each state keeps the plan's colour language (§12.2) as its dominant hue.
+const PALETTES = [
+  [[0.30, 0.58, 1.00], [0.40, 0.22, 0.72], [1.00, 0.40, 0.22]], // idle
+  [[0.25, 0.95, 1.00], [0.12, 0.50, 1.00], [0.40, 0.30, 1.00]], // listening: cyan
+  [[0.62, 0.50, 1.00], [0.58, 0.20, 0.92], [0.95, 0.30, 0.72]], // thinking: violet
+  [[0.55, 0.80, 1.00], [0.55, 0.36, 0.98], [1.00, 0.52, 0.30]], // speaking: white-blue, warm base
+  [[0.35, 1.00, 0.70], [0.12, 0.62, 0.62], [0.30, 0.52, 1.00]], // acting: green
+  [[1.00, 0.50, 0.32], [0.92, 0.16, 0.20], [0.55, 0.05, 0.12]], // error: red
+];
+const QUALITY = [{ name: "high", rows: 112, size: 3.6 }, { name: "low", rows: 72, size: 4.8 }];
+
+function parseMeter(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return {
+    t: dv.getUint32(0, true), state: bytes[4],
+    rmsOut: dv.getFloat32(5, true), rmsIn: dv.getFloat32(9, true),
+    centroid: dv.getFloat32(13, true), onset: dv.getFloat32(17, true),
+    bands: bytes.subarray(21, 21 + 128),
+  };
+}
+function hexToBytes(h) {
+  const b = new Uint8Array(h.length / 2);
+  for (let i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i * 2, 2), 16);
+  return b;
+}
+
+// ---- GL setup ----
+const canvas = document.getElementById("c");
+const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+if (!gl) { document.getElementById("src").textContent = "WebGL2 not available"; throw new Error("no webgl2"); }
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, document.getElementById("vs").textContent.trim()));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, document.getElementById("fs").textContent.trim()));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const U = {};
+for (const n of ["uPhase", "uTime", "uEnergy", "uOnset", "uDpr", "uSize", "uListen", "uThink", "uSpeak", "uAct", "uErr", "uTop", "uMid", "uBot", "uAspect", "uBands"])
+  U[n] = gl.getUniformLocation(prog, n);
+
+// Sphere lattice: rows of latitude, each row's dot count proportional to its circumference,
+// so spacing is even and the grid reads as the neat "technical" rows in the reference.
+const vbo = gl.createBuffer();
+let count = 0, quality = 0;
+function buildSphere(rows) {
+  const data = [];
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let r = 0; r < rows; r++) {
+    const theta = Math.PI * (r + 0.5) / rows;
+    const ring = Math.max(6, Math.round(2 * rows * Math.sin(theta)));
+    const offset = (r % 2) * 0.5;
+    for (let k = 0; k < ring; k++) {
+      const phi = 2 * Math.PI * (k + offset) / ring;
+      data.push(Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi), rnd(), rnd());
+    }
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  count = data.length / 5;
+}
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+buildSphere(QUALITY[quality].rows);
+const aDir = gl.getAttribLocation(prog, "aDir"), aRnd = gl.getAttribLocation(prog, "aRnd");
+gl.enableVertexAttribArray(aDir); gl.vertexAttribPointer(aDir, 3, gl.FLOAT, false, 20, 0);
+gl.enableVertexAttribArray(aRnd); gl.vertexAttribPointer(aRnd, 2, gl.FLOAT, false, 20, 12);
+
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.ONE, gl.ONE);
+gl.disable(gl.DEPTH_TEST);
+
+const tex = gl.createTexture();
+gl.activeTexture(gl.TEXTURE0);
+gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+const bandsGpu = new Uint8Array(128);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 2, 0, gl.RED, gl.UNSIGNED_BYTE, bandsGpu);
+gl.uniform1i(U.uBands, 0);
+
+let dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  const m = Math.min(canvas.width, canvas.height);
+  gl.uniform2f(U.uAspect, m / canvas.width, m / canvas.height);
+}
+addEventListener("resize", resize); resize();
+
+// ---- State: latest frame from Rust (target) and smoothed values on screen (§23.2). ----
+const target = { state: 0, rmsOut: 0, rmsIn: 0, centroid: 0, onset: 0, bands: new Uint8Array(128) };
+const shown = { energy: 0, onset: 0, w: [1, 0, 0, 0, 0, 0], pal: PALETTES[0].map((c) => c.slice()), bands: new Float32Array(128), phase: 0 };
+let demo = new URLSearchParams(location.search).has("demo"), lastFrameAt = 0;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stEl = document.getElementById("st"), srcEl = document.getElementById("src"), fpsEl = document.getElementById("fps");
+
+function apply(m) {
+  target.state = Math.min(m.state, 5); target.rmsOut = m.rmsOut; target.rmsIn = m.rmsIn;
+  target.centroid = m.centroid; target.onset = m.onset; target.bands.set(m.bands);
+  lastFrameAt = performance.now();
+}
+
+// Live source, in order: Tauri channel (desktop app) → Server-Sent Events (`neo --orb`) → demo.
+const TAURI = window.__TAURI__ && window.__TAURI__.core;
+let es = null, received = 0;
+async function connectTauri() {
+  const info = await TAURI.invoke("engine_info");
+  document.body.classList.add("app");
+  showActions(info.actions);
+  showEngines(info.engines);
+  showAwake(info.awake);
+  if (window.__TAURI__.event) await window.__TAURI__.event.listen("neo://event", (e) => onNeoEvent(e.payload));
+  if (!info.ok) { srcEl.textContent = "no mic: " + info.error; return; }
+  const ch = new TAURI.Channel();
+  ch.onmessage = (buf) => { const b = new Uint8Array(buf); if (b.length === WIRE) { received++; apply(parseMeter(b)); } };
+  await TAURI.invoke("meter_stream", { onFrame: ch });
+  srcEl.textContent = "live mic";
+  srcEl.title = info.mic;
+}
+function connect() {
+  if (!demo && TAURI) { connectTauri().catch((e) => { srcEl.textContent = "ipc error"; console.error(e); }); return; }
+  if (demo || !location.protocol.startsWith("http")) { srcEl.textContent = "demo"; demo = true; return; }
+  es = new EventSource("/meter");
+  es.onopen = () => { srcEl.textContent = "live mic"; };
+  es.onmessage = (e) => { const b = hexToBytes(e.data); if (b.length === WIRE) { received++; apply(parseMeter(b)); } };
+  es.onerror = () => { srcEl.textContent = "reconnecting…"; };
+}
+connect();
+
+function post(path) {
+  if (demo) demoKick(path);
+  else if (TAURI) TAURI.invoke(path.slice(1)).catch(() => {});
+  else fetch(path, { method: "POST" }).catch(() => {});
+}
+addEventListener("keydown", (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; // typing in Settings
+  const k = e.key.toLowerCase();
+  if (k === "m") { quality ^= 1; gl.bindVertexArray(vao); buildSphere(QUALITY[quality].rows); }
+  else if (k === "s") post("/say");
+  else if (k === "t") post("/think");
+  else if (k === "d") { demo = !demo; if (es) { es.close(); es = null; } if (!demo) connect(); else srcEl.textContent = "demo"; }
+  else if (k === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+});
+
+// ---- Desktop app: Actions switch, captions, confirmation cards, engine status. ----
+const actionsBtn = document.getElementById("actions");
+function showActions(on) {
+  actionsBtn.setAttribute("aria-checked", String(on));
+  document.getElementById("actions-label").textContent = on ? "ACTIONS ON" : "ACTIONS OFF";
+  actionsBtn.title = on
+    ? "Actions on: Neo can open apps, set timers, save notes and handle files (risky steps still ask). Click to turn off."
+    : "Actions off: Neo only talks. Click to let Neo do things on this PC.";
+}
+actionsBtn.addEventListener("click", () => {
+  const want = actionsBtn.getAttribute("aria-checked") !== "true";
+  TAURI.invoke("actions_set", { on: want }).then(showActions).catch((e) => caption("notice", String(e)));
+});
+
+const capEl = document.getElementById("captions");
+let capTimer = 0;
+// A line icon from the set at the top of the page.
+function icon(name) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use");
+  s.setAttribute("class", "i"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + name); s.append(u);
+  return s;
+}
+function caption(kind, text, ic) {
+  if (!text) return;
+  const p = document.createElement("p");
+  if (kind === "you" || kind === "neo") {
+    const who = document.createElement("span"); who.className = "who"; who.textContent = kind === "you" ? "YOU" : "NEO";
+    p.append(who);
+  }
+  const t = document.createElement("span"); t.className = kind; t.textContent = text; if (ic) t.prepend(icon(ic)); p.append(t);
+  // Neo's reply arrives clause by clause: keep its clauses on one line.
+  const lastP = capEl.lastElementChild;
+  if (kind === "neo" && lastP && lastP.dataset.kind === "neo") { lastP.lastElementChild.textContent += " " + text; }
+  else { p.dataset.kind = kind; capEl.append(p); }
+  while (capEl.children.length > 4) capEl.firstElementChild.remove();
+  capEl.style.opacity = 1; clearTimeout(capTimer);
+  capTimer = setTimeout(() => { capEl.style.opacity = 0; }, 12000);
+}
+
+// ---- Activity feed: what Neo is doing right now, and the last few things it did. ----
+const TOOL_LABEL = {
+  "app.type": "Typing in an app", "input.type": "Typing", "input.keys": "Pressing keys", "input.scroll": "Scrolling",
+  "input.erase": "Erasing text", "text.edit": "Editing text", "input.dictate": "Taking dictation", "input.save_as": "Saving the document", "ui.numbers": "Numbering the buttons", "web.open": "Opening a website",
+  "ui.click": "Clicking", "screen.click": "Clicking text on screen", "nav.go": "Going back / forward", "screen.find": "Looking for text on screen", "ui.elements": "Looking at the buttons", "window.locate": "Finding a window", "window.arrange": "Moving a window",
+  "window.close": "Closing a window", "window.control": "Switching windows", "window.list": "Listing windows",
+  "apps.open": "Opening an app", "files.open": "Opening a file", "files.search": "Searching files", "files.move": "Moving a file", "files.create": "Creating", "files.copy": "Copying", "files.rename": "Renaming", "files.delete": "Moving to the Recycle Bin", "files.zip": "Zipping", "files.unzip": "Unzipping", "doc.read": "Reading a document",
+  "screen.read": "Reading the screen", "screen.capture": "Taking a screenshot", "vision.look": "Looking",
+  "camera.capture": "Using the camera", "brightness.set": "Changing brightness", "volume.set": "Changing volume",
+  "media.control": "Controlling media", "clipboard.read": "Reading the clipboard", "clipboard.write": "Copying to the clipboard",
+  "system.lock": "Locking the PC", "system.power": "Power", "timer.set": "Setting a timer", "reminder.add": "Setting a reminder",
+  "notes.add": "Saving a note", "memory.remember": "Remembering", "system.status": "Checking the PC", "weather.get": "Checking the weather", "web.search": "Searching the web", "web.read": "Reading a web page", "radio.set": "Switching Wi-Fi / Bluetooth", "radio.get": "Checking Wi-Fi / Bluetooth",
+  "list.change": "Updating your list", "list.show": "Reading your list", "alarm.set": "Setting an alarm", "alarm.cancel": "Cancelling an alarm", "reminder.cancel": "Cancelling a reminder",
+  "calc.eval": "Working it out", "convert.units": "Converting", "convert.currency": "Checking exchange rates", "words.spell": "Spelling", "pc.switch": "Changing a Windows setting", "sound.output": "Choosing the speaker", "recycle.empty": "Emptying the Recycle Bin",
+};
+const actEl = document.getElementById("activity"), actRows = new Map(); let actTimer = 0;
+function actTime() { return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+function actTrim() { while (actEl.children.length > 5) actEl.firstElementChild.remove(); actEl.classList.toggle("on", actEl.children.length > 0); }
+function actStart(m) {
+  const row = document.createElement("div"); row.className = "row run";
+  const mk = document.createElement("span"); mk.className = "mk";
+  const t = document.createElement("span"); t.className = "t";
+  const label = TOOL_LABEL[m.name] || m.name; const hint = (m.text || "").replace(/[{}"]/g, "").slice(0, 60);
+  t.textContent = label + "…" + (hint ? " " + hint : "");
+  const tm = document.createElement("time"); tm.textContent = actTime();
+  row.append(mk, t, tm); actEl.append(row); actRows.set(m.id, { row, label }); actTrim(); scheduleActFade();
+}
+function actEnd(m) {
+  let r = actRows.get(m.id);
+  if (!r) { actStart({ id: m.id, name: "", text: "" }); r = actRows.get(m.id); }
+  r.row.className = "row " + (m.ok ? "ok" : "bad");
+  r.row.querySelector(".mk").replaceChildren(icon(m.ok ? "check" : "x"));
+  r.row.querySelector(".t").textContent = m.text || (m.ok ? r.label + " — done" : r.label + " — failed");
+  actRows.delete(m.id); scheduleActFade();
+}
+function scheduleActFade() { clearTimeout(actTimer); actTimer = setTimeout(() => { if (!actRows.size) { actEl.textContent = ""; actTrim(); } else scheduleActFade(); }, 45000); }
+
+function showEngines(e) {
+  if (!e) return;
+  const el = document.getElementById("engine");
+  el.className = "app-only" + (e.error ? " err" : e.hint ? " warn" : "");
+  el.textContent = e.error ? "Voice unavailable: " + e.error : e.text ? e.text : "hearing: " + e.stt + (e.hint ? "  ·  " + e.hint : "");
+}
+
+const card = document.getElementById("confirm");
+let cardId = null, cardTick = 0;
+function answer(yes, always) {
+  if (cardId === null) return;
+  invoke("confirm_answer", { id: cardId, yes, always }).catch(() => {});
+  closeCard();
+}
+function closeCard() { card.classList.remove("open"); cardId = null; clearInterval(cardTick); }
+document.getElementById("confirm-yes").onclick = () => answer(true, false);
+document.getElementById("confirm-always").onclick = () => answer(true, true);
+document.getElementById("confirm-no").onclick = () => answer(false, false);
+document.getElementById("confirm-group").onclick = async () => {
+  const id = document.getElementById("confirm-group").dataset.group;
+  try { await invoke("permission_set", { id, mode: "allow" }); } catch (e) { /* still answer this one */ }
+  answer(true, false);
+};
+function openCard(c) {
+  cardId = c.id;
+  document.getElementById("confirm-what").textContent = c.summary;
+  document.getElementById("confirm-always").hidden = !c.askOnce;
+  const hint = document.getElementById("confirm-hint"), gb = document.getElementById("confirm-group");
+  gb.hidden = true;
+  if (c.untrusted) {
+    hint.textContent = "This one always asks: it follows web or screen text Neo just read, which could be trying to steer it. Settings can't switch this off.";
+  } else if (c.group && c.canAllow) {
+    hint.textContent = "Setting: “" + c.groupLabel + "” is on Ask (Settings › Permissions).";
+    gb.textContent = "Always allow “" + c.groupLabel + "”"; gb.dataset.group = c.group; gb.hidden = false;
+  } else if (c.group) {
+    hint.textContent = "“" + c.groupLabel + "” always asks first, by design (it can't be set to Always allow).";
+  } else {
+    hint.textContent = "Neo asks before acting on anything risky.";
+  }
+  const until = performance.now() + c.expiresMs, timer = document.getElementById("confirm-timer");
+  clearInterval(cardTick);
+  const tick = () => { const s = Math.max(0, Math.ceil((until - performance.now()) / 1000)); timer.textContent = s + " s"; };
+  tick(); cardTick = setInterval(tick, 250);
+  card.classList.add("open");
+  document.getElementById("confirm-no").focus();
+}
+addEventListener("keydown", (e) => { if (cardId !== null && e.key === "Escape") answer(false, false); });
+
+function showLive(screen, camera) {
+  const chip = $("live-chip");
+  chip.textContent = [screen && "LIVE SCREEN", camera && "LIVE CAMERA"].filter(Boolean).join(" · ");
+  chip.classList.toggle("on", screen || camera);
+}
+function showAwake(on) { document.body.classList.toggle("asleep", !on); }
+
+function onNeoEvent(m) {
+  switch (m.kind) {
+    case "heard": caption("you", m.text); break;
+    case "said": caption("neo", m.text); break;
+    case "toolstart": actStart(m); break;
+    case "tool": actEnd(m); caption(m.ok ? "tool" : "tool bad", m.text, m.ok ? "check" : "x"); break;
+    case "notice": caption("notice", m.text, m.icon); break;
+    case "actions": showActions(m.on); break;
+    case "awake": showAwake(m.awake); break;
+    case "live": showLive(m.screen, m.camera); break;
+    case "engines": showEngines(m); break;
+    case "confirm": openCard(m); break;
+    case "confirmDone": if (cardId === m.id) closeCard(); break;
+  }
+}
+
+
+// ---- Settings page: permissions, voice, and the "check everything" report. ----
+const invoke = (cmd, args) => (window.neoMock ? window.neoMock(cmd, args) : TAURI.invoke(cmd, args));
+const $ = (id) => document.getElementById(id);
+const settingsEl = $("settings");
+let settingsReturnFocus = null;
+function showTab(name) {
+  settingsEl.querySelectorAll("nav [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  settingsEl.querySelectorAll(".panel").forEach((p) => p.classList.toggle("show", p.dataset.panel === name));
+  settingsEl.querySelector("main").scrollTop = 0;
+  settingsEl.querySelector(`nav [data-tab="${name}"]`).scrollIntoView({ block: "nearest", inline: "center" }); // narrow window
+}
+settingsEl.querySelectorAll("nav [data-tab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+settingsEl.querySelector("nav").addEventListener("keydown", (e) => {
+  const tabs = [...settingsEl.querySelectorAll("nav [data-tab]")], i = tabs.indexOf(document.activeElement);
+  if (i < 0 || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+  const n = tabs[(i + (e.key === "ArrowDown" ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); showTab(n.dataset.tab); e.preventDefault();
+});
+function openSettings() {
+  settingsReturnFocus = document.activeElement;
+  settingsEl.classList.add("open");
+  showTab("status");
+  $("settings-close").focus();
+  loadSettings();
+  runCheckup();
+}
+function closeSettings() {
+  settingsEl.classList.remove("open");
+  if (settingsReturnFocus && settingsReturnFocus.focus) settingsReturnFocus.focus();
+}
+$("settings-btn").addEventListener("click", openSettings);
+$("settings-close").addEventListener("click", closeSettings);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && settingsEl.classList.contains("open") && cardId === null) closeSettings(); });
+settingsEl.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () =>
+  invoke("checkup_fix", { kind: "open", target: b.dataset.open }).catch((e) => say(String(e)))));
+
+// ---- Guide: what to say. ----
+const guideEl = $("guide");
+let guideReturnFocus = null;
+function buildGuide() {
+  if ($("guide-nav").children.length) return;
+  const make = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  const jump = (ic, name, id) => {
+    const b = make("button"); b.append(icon(ic), name);
+    b.addEventListener("click", () => { $("guide-find").value = ""; filterGuide(); $(id).scrollIntoView({ block: "start" }); });
+    $("guide-nav").append(b);
+  };
+  jump("star", "Start here", "g-start"); jump("message-circle", "What words to use", "g-tips");
+  for (const s of JSON.parse($("guide-data").textContent)) {
+    const box = make("section"); box.id = "g-" + s.id;
+    box.append(make("h2", s.name), make("p", s.tip, "tip"));
+    for (const r of s.rows) {
+      const row = make("div", "", "row"), right = make("div");
+      right.append(make("div", "“" + r.say + "”", "say"));
+      if (r.also.length) {
+        const also = make("div", "", "also"); also.append(make("b", "or "));
+        r.also.forEach((a) => also.append(make("q", a), " ")); right.append(also);
+      }
+      if (r.note) right.append(make("div", r.note, "more"));
+      row.append(make("div", r.do, "do"), right);
+      row.dataset.text = [s.name, r.do, r.say, ...r.also, r.note || ""].join(" ").toLowerCase();
+      box.append(row);
+    }
+    $("guide-rows").append(box); jump(s.icon, s.name, box.id);
+  }
+  jump("life-buoy", "If something doesn't work", "g-help");
+}
+function filterGuide() {
+  const words = $("guide-find").value.toLowerCase().split(/\s+/).filter(Boolean);
+  let any = false;
+  guideEl.querySelectorAll("#guide-rows section").forEach((s) => {
+    let some = false;
+    s.querySelectorAll(".row").forEach((r) => { const hit = words.every((w) => r.dataset.text.includes(w)); r.hidden = !hit; some = some || hit; });
+    s.hidden = !some; any = any || some;
+  });
+  guideEl.querySelectorAll("[data-intro]").forEach((s) => { s.hidden = words.length > 0; });
+  $("guide-none").hidden = any;
+  $("guide-main").scrollTop = 0;
+}
+function openGuide() {
+  guideReturnFocus = document.activeElement;
+  buildGuide(); $("guide-find").value = ""; filterGuide();
+  guideEl.classList.add("open"); $("guide-find").focus();
+  invoke("settings_get").then((v) => {
+    if (v.wake_phrase) $("guide-wake").textContent = v.wake_phrase.replace(/\b\w/g, (c) => c.toUpperCase());
+  }).catch(() => {});
+}
+function closeGuide() { guideEl.classList.remove("open"); if (guideReturnFocus) guideReturnFocus.focus(); }
+$("guide-btn").addEventListener("click", openGuide);
+$("guide-close").addEventListener("click", closeGuide);
+$("guide-find").addEventListener("input", filterGuide);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && guideEl.classList.contains("open") && cardId === null) closeGuide(); });
+
+function stopSpeaking() { invoke("stop_speaking").catch(() => {}); }
+$("stop-btn").addEventListener("click", stopSpeaking);
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !settingsEl.classList.contains("open") && !guideEl.classList.contains("open") && cardId === null && document.body.classList.contains("speaking")) stopSpeaking();
+});
+
+const MODE_LABEL = { allow: "Always allow", ask: "Ask me each time", block: "Never" };
+const PERM_ICON = { camera: "camera", screen: "monitor", display: "sliders-horizontal", control: "keyboard", apps: "rocket", windows: "app-window", clipboard: "clipboard",
+  web: "globe", memory: "notebook-pen", network: "wifi", close: "x", power: "power", files: "file-text", move: "folder-input" };
+const SEG_LABEL = { allow: "Allow", ask: "Ask", block: "Never" };
+function showPermissions(list) {
+  permList = list;
+  const box = $("perms"); box.textContent = "";
+  for (const p of list) {
+    const row = document.createElement("div"); row.className = "field";
+    const ic = document.createElement("span"); ic.className = "ic"; ic.append(icon(PERM_ICON[p.id] || "settings"));
+    const label = document.createElement("label"); label.textContent = p.label;
+    const small = document.createElement("small"); small.textContent = p.detail; label.append(small);
+    const seg = document.createElement("div"); seg.className = "seg"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", p.label);
+    for (const m of p.modes) {
+      const b = document.createElement("button"); b.className = m; b.textContent = SEG_LABEL[m]; b.setAttribute("aria-pressed", String(p.mode === m));
+      b.addEventListener("click", async () => {
+        try {
+          await invoke("permission_set", { id: p.id, mode: m });
+          p.mode = m; seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.className === m)));
+          say(p.label + ": " + MODE_LABEL[m] + ".");
+        } catch (e) { say("Couldn't save: " + e); loadSettings(); }
+      });
+      seg.append(b);
+    }
+    row.append(ic, label, seg); box.append(row);
+  }
+}
+let permList = [];
+const PRESETS = {
+  handsoff: () => "allow",
+  balanced: (p) => (["control", "close", "network"].includes(p.id) ? "ask" : "allow"),
+  careful: () => "ask",
+};
+document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", async () => {
+  const f = PRESETS[b.dataset.preset];
+  try {
+    for (const p of permList) {
+      let m = f(p); if (!p.modes.includes(m)) m = "ask";
+      await invoke("permission_set", { id: p.id, mode: m });
+    }
+    say("Permissions set: " + b.textContent + ".");
+  } catch (e) { say("Couldn't save: " + e); }
+  loadSettings();
+}));
+let sayTimer = 0;
+function say(text) {
+  const el = $("settings-msg"); el.textContent = text || ""; el.classList.toggle("show", !!text);
+  clearTimeout(sayTimer); if (text) sayTimer = setTimeout(() => el.classList.remove("show"), 3200);
+}
+function needRestart() { $("restart-bar").classList.add("show"); }
+$("restart-now").addEventListener("click", () => invoke("restart_app"));
+
+function fill(sel, items, current) {
+  sel.textContent = "";
+  for (const it of items) { const o = document.createElement("option"); o.value = it.id; o.textContent = it.label; sel.append(o); }
+  sel.value = current;
+}
+async function save(key, value, restart) {
+  try {
+    const r = await invoke("settings_set", { key, value });
+    say("Saved.");
+    if (r && r.restart && restart !== false) needRestart();
+  } catch (e) { say("Couldn't save: " + e); loadSettings(); }
+}
+let loadedSettings = null;
+async function loadSettings() {
+  try {
+    const v = loadedSettings = await invoke("settings_get");
+    fill($("s-voice"), v.voices, v.voice);
+    fill($("s-fx"), v.effects, v.voice_fx);
+    $("s-speed").value = v.voice_speed; $("s-speed-val").textContent = v.voice_speed.toFixed(2) + "×";
+    $("s-wake-on").checked = v.wake_enabled; $("s-wake").value = v.wake_phrase; $("s-wake").disabled = !v.wake_enabled;
+    $("s-interrupt").checked = v.interrupt; $("s-quit").checked = v.quit_on_close;
+    showPermissions(v.permissions);
+    $("s-sounds").checked = v.sounds; $("s-chatter").value = v.chatter; $("s-chats").checked = v.remember_chats !== false;
+    $("s-live-screen").checked = v.live_screen; $("s-live-camera").checked = v.live_camera;
+    $("s-auto").checked = v.autostart;
+    $("s-auto-note").textContent = v.autostart_other
+      ? "Another copy of Neo starts with Windows now. Switch this on to start this copy instead"
+      : "Neo starts quietly in the tray when you sign in, ready for the wake word";
+    fill($("s-stopkey"), v.stop_keys, v.stop_key);
+    $("s-stopkey-note").textContent = v.stop_key_error
+      ? "Not working: " + v.stop_key_error + ". Pick another one"
+      : "Works in any app: Neo stops talking and drops what it was doing";
+    $("settings-where").textContent = "Settings file: " + v.data_dir + "\\settings.json";
+  } catch (e) { say("Couldn't load settings: " + e); }
+}
+// ---- Routines tab ----
+const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+let editing = null; // name of the routine being edited, null for a new one
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+function twoClicks(b, label, run) { // the second click confirms
+  b.addEventListener("click", async () => {
+    if (b.dataset.sure !== "1") {
+      b.dataset.sure = "1"; b.textContent = "Click again to delete";
+      setTimeout(() => { b.dataset.sure = ""; b.textContent = label; }, 4000);
+      return;
+    }
+    try { await run(); } catch (e) { say("Couldn't delete: " + e); }
+    loadRoutines();
+  });
+}
+async function loadRoutines() {
+  let v;
+  try { v = await invoke("routines_get"); } catch (e) { say("Couldn't load routines: " + e); return; }
+  const box = $("routines"); box.textContent = "";
+  if (!v.routines.length) box.append(el("p", "No routines yet.", "note"));
+  for (const r of v.routines) {
+    const card = el("div", "", "card"), row = el("div", "", "field"), label = el("label", r.name[0].toUpperCase() + r.name.slice(1));
+    label.append(el("small", r.steps.join(" → ")));
+    if (r.when) label.append(el("small", "Runs by itself " + r.when));
+    const run = el("button", "Run"), edit = el("button", "Edit"), del = el("button", "Delete", "danger"), btns = el("span", "", "chips");
+    run.addEventListener("click", () => invoke("routine_run", { name: r.name }).then(() => say("Running " + r.name + "."), (e) => say("Couldn't run it: " + e)));
+    edit.addEventListener("click", () => editRoutine(r));
+    twoClicks(del, "Delete", () => invoke("routine_delete", { name: r.name }));
+    btns.append(run, edit, del); row.append(label, btns); card.append(row); box.append(card);
+  }
+  const rem = $("reminders"); rem.textContent = ""; $("reminders-box").hidden = !v.reminders.length;
+  for (const m of v.reminders) {
+    const row = el("div", "", "field"), label = el("label", m.label), del = el("button", "Delete", "danger");
+    label.append(el("small", m.days + " at " + new Date(m.due_ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })));
+    twoClicks(del, "Delete", () => invoke("reminder_delete", { id: m.id }));
+    row.append(label, del); rem.append(row);
+  }
+}
+DAY.forEach((d) => {
+  const b = el("button", d); b.type = "button"; b.setAttribute("aria-pressed", "true");
+  b.addEventListener("click", () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")));
+  $("r-days").append(b);
+});
+function editRoutine(r) {
+  editing = r ? r.name : null;
+  $("r-title").textContent = r ? "Edit “" + r.name + "”" : "New routine";
+  $("r-name").value = r ? r.name : ""; $("r-steps").value = r ? r.steps.join("\n") : "";
+  const auto = !!(r && r.days.length); $("r-auto").checked = auto; $("r-when").hidden = !auto;
+  $("r-at").value = (r && r.at) || "22:30";
+  [...$("r-days").children].forEach((b, i) => b.setAttribute("aria-pressed", String(!auto || r.days.includes(i + 1))));
+  $("r-error").textContent = ""; $("r-form").hidden = false; $("r-new").hidden = true; $("r-name").focus();
+}
+function closeRoutine() { $("r-form").hidden = true; $("r-new").hidden = false; }
+$("r-new").addEventListener("click", () => editRoutine(null));
+$("r-cancel").addEventListener("click", closeRoutine);
+$("r-auto").addEventListener("change", (e) => { $("r-when").hidden = !e.target.checked; });
+$("r-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const days = [...$("r-days").children].flatMap((b, i) => b.getAttribute("aria-pressed") === "true" ? [i + 1] : []);
+  if ($("r-auto").checked && !days.length) { $("r-error").textContent = "Pick at least one day."; return; }
+  const on = $("r-auto").checked;
+  const routine = { name: $("r-name").value, steps: $("r-steps").value.split("\n"), days: on ? days : [], at: on ? $("r-at").value : "" };
+  try { await invoke("routine_save", { original: editing, routine }); closeRoutine(); say("Saved."); loadRoutines(); }
+  catch (err) { const m = String(err); $("r-error").textContent = m[0].toUpperCase() + m.slice(1) + "."; }
+});
+settingsEl.querySelector('[data-tab="routines"]').addEventListener("click", loadRoutines);
+
+$("s-voice").addEventListener("change", (e) => save("voice", e.target.value));
+$("s-fx").addEventListener("change", (e) => save("voice_fx", e.target.value));
+$("s-speed").addEventListener("input", (e) => { $("s-speed-val").textContent = Number(e.target.value).toFixed(2) + "×"; });
+$("s-speed").addEventListener("change", (e) => save("voice_speed", Number(e.target.value)));
+$("s-wake-on").addEventListener("change", (e) => { $("s-wake").disabled = !e.target.checked; save("wake_enabled", e.target.checked); });
+$("s-wake").addEventListener("change", (e) => save("wake_phrase", e.target.value));
+document.querySelectorAll(".pv[data-s]").forEach((b) => {
+  b.addEventListener("click", () => invoke("sound_preview", { name: b.dataset.s }).catch(() => {}));
+});
+$("s-sounds").addEventListener("change", (e) => save("sounds", e.target.checked, false));
+$("s-chatter").addEventListener("change", (e) => save("chatter", e.target.value, false));
+$("s-chats").addEventListener("change", (e) => save("remember_chats", e.target.checked, false));
+$("s-forget").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  if (b.dataset.sure !== "1") { // a second click confirms
+    b.dataset.sure = "1"; b.textContent = "Click again to delete";
+    setTimeout(() => { b.dataset.sure = ""; b.textContent = "Forget all"; }, 4000);
+    return;
+  }
+  b.dataset.sure = "";
+  try { const n = await invoke("conversations_forget"); $("s-forget-msg").textContent = `Forgotten (${n} exchange${n === 1 ? "" : "s"}).`; }
+  catch (err) { $("s-forget-msg").textContent = "Couldn't delete them: " + err; }
+  b.textContent = "Forget all";
+});
+for (const [id, key, group, label] of [["s-live-screen", "live_screen", "screen", "Screen"], ["s-live-camera", "live_camera", "camera", "Camera"]]) {
+  $(id).addEventListener("change", async (e) => {
+    await save(key, e.target.checked, false);
+    const p = (loadedSettings && loadedSettings.permissions || []).find((x) => x.id === group);
+    if (e.target.checked && p && p.mode !== "allow") say(label + " is set to “" + MODE_LABEL[p.mode] + "”: set it to “Always allow” above for live mode to run.");
+  });
+}
+$("s-quit").addEventListener("change", (e) => save("quit_on_close", e.target.checked, false));
+$("s-auto").addEventListener("change", async (e) => { await save("autostart", e.target.checked, false); loadSettings(); });
+$("s-stopkey").addEventListener("change", async (e) => { await save("stop_key", e.target.value, false); loadSettings(); });
+$("quit-now").addEventListener("click", () => invoke("quit_app"));
+$("s-interrupt").addEventListener("change", (e) => save("interrupt", e.target.checked, false));
+
+async function runCheckup() {
+  const btn = $("check-run"), list = $("checks"), sum = $("check-summary");
+  btn.disabled = true; btn.textContent = "Checking…"; sum.textContent = ""; sum.className = "";
+  try {
+    const checks = await invoke("checkup_run");
+    list.textContent = "";
+    let bad = 0, warn = 0;
+    for (const c of checks) {
+      if (c.status === "fail") bad++; else if (c.status === "warn") warn++;
+      const li = document.createElement("li"); li.className = c.status;
+      const mark = document.createElement("span"); mark.className = "mark";
+      mark.setAttribute("role", "img"); mark.setAttribute("aria-label", c.status === "ok" ? "OK" : c.status === "warn" ? "Needs attention" : "Problem");
+      const body = document.createElement("div"); body.className = "body";
+      const n = document.createElement("div"); n.className = "name"; n.textContent = c.name;
+      const d = document.createElement("div"); d.className = "detail"; d.textContent = c.detail;
+      body.append(n, d); li.append(mark, body);
+      if (c.fix) {
+        const f = document.createElement("button"); f.textContent = c.fix.label;
+        f.addEventListener("click", async () => {
+          f.disabled = true;
+          try { await invoke("checkup_fix", { kind: c.fix.kind, target: c.fix.target }); say(c.fix.label + ": done."); if (c.fix.kind === "start_ollama") setTimeout(runCheckup, 4000); }
+          catch (e) { say(String(e)); }
+          f.disabled = false;
+        });
+        li.append(f);
+      }
+      list.append(li);
+    }
+    sum.className = bad ? "bad" : "ok";
+    sum.textContent = bad ? bad + " problem" + (bad > 1 ? "s" : "") + " to fix" + (warn ? ", " + warn + " to look at" : "")
+      : warn ? "Working, with " + warn + " thing" + (warn > 1 ? "s" : "") + " to look at" : "Everything is running perfectly";
+    const pill = $("top-pill"), badge = $("status-badge");
+    pill.className = "pill " + (bad ? "bad" : warn ? "warn" : "ok");
+    pill.textContent = bad ? bad + " PROBLEM" + (bad > 1 ? "S" : "") : warn ? warn + " TO LOOK AT" : "ALL GOOD";
+    badge.textContent = bad || warn; badge.classList.toggle("show", !!(bad || warn));
+  } catch (e) { sum.className = "bad"; sum.textContent = "The check itself failed: " + e; }
+  btn.disabled = false; btn.textContent = "Check everything";
+}
+$("check-run").addEventListener("click", runCheckup);
+
+// ---- Demo generator: plausible speech-like spectra, cycling through every state. ----
+let demoUntil = 0, demoState = 0;
+function demoKick(path) { demoState = path === "/say" ? 3 : 2; demoUntil = performance.now() + 3000; }
+function demoFrame(now) {
+  const t = now / 1000;
+  const st = demoUntil > now ? demoState : [0, 1, 2, 3, 4, 0][Math.floor(t / 3.5) % 6];
+  const syll = Math.max(0, Math.sin(t * 9.0) * Math.sin(t * 2.3 + 1.0));
+  const talking = st === 1 || st === 3 ? syll : 0;
+  const b = new Uint8Array(128);
+  for (let i = 0; i < 64; i++) {
+    const formant = Math.exp(-((i - 14) ** 2) / 40) + 0.7 * Math.exp(-((i - 30) ** 2) / 60) + 0.35 * Math.exp(-((i - 46) ** 2) / 50);
+    b[st === 3 ? i : 64 + i] = Math.min(255, 255 * talking * formant * (0.7 + 0.3 * Math.sin(i * 1.7 + t * 13)));
+  }
+  apply({ state: st, rmsOut: st === 3 ? 0.12 * talking : 0, rmsIn: st === 1 ? 0.08 * talking : 0, centroid: 0.35, onset: talking > 0.8 ? 0.6 : 0, bands: b });
+}
+
+// ---- Render loop ----
+let last = performance.now(), frames = 0, fpsT = last, skip = 0, lastFps = 0;
+// Desktop app: report health every 2 s so the shell can log that rendering and IPC are alive.
+if (TAURI) {
+  const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+  const renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : "unknown";
+  setInterval(() => TAURI.invoke("orb_status", { fps: lastFps, frames: received, points: count, renderer }).catch(() => {}), 2000);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (demo) demoFrame(now);
+  const idle = target.state === 0 && shown.energy < 0.03;
+  // Performance rule (§12.2): full rate when active, half rate when idle. Hidden tabs pause on their own.
+  if (idle && (skip = (skip + 1) % 2) !== 0) return;
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  const k = 1 - Math.exp(-dt * 14), kSlow = 1 - Math.exp(-dt * 3.5);
+
+  // Level in dB with a knee above room noise (dev laptop: about -44 dB), so a quiet room is calm.
+  const db = 20 * Math.log10(Math.max(target.rmsOut, target.rmsIn, 1e-6));
+  const energy = Math.pow(Math.min(1, Math.max(0, (db + 47) / 32)), 1.5);
+  shown.energy += (energy - shown.energy) * k;
+  shown.onset += (target.onset - shown.onset) * k;
+  // Mic bands below the room's level are noise: gate them so idle stays still.
+  for (let i = 0; i < 128; i++) {
+    const v = i >= 64 ? Math.max(0, target.bands[i] - 70) * 1.35 : target.bands[i];
+    shown.bands[i] += (v - shown.bands[i]) * k; bandsGpu[i] = shown.bands[i];
+  }
+  for (let s = 0; s < 6; s++) shown.w[s] += ((s === target.state ? 1 : 0) - shown.w[s]) * kSlow;
+  const pal = PALETTES[target.state];
+  for (let a = 0; a < 3; a++) for (let j = 0; j < 3; j++) shown.pal[a][j] += (pal[a][j] - shown.pal[a][j]) * kSlow;
+  // Motion clock: faster while thinking or talking; integrated so speed changes never jump.
+  const speed = (1 + 2.2 * shown.w[2] + 1.2 * shown.energy) * (reducedMotion ? 0.3 : 1);
+  shown.phase += dt * speed;
+
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 2, gl.RED, gl.UNSIGNED_BYTE, bandsGpu);
+  gl.uniform1f(U.uPhase, shown.phase);
+  gl.uniform1f(U.uTime, (now / 1000) * (reducedMotion ? 0.3 : 1));
+  gl.uniform1f(U.uEnergy, shown.energy);
+  gl.uniform1f(U.uOnset, shown.onset);
+  gl.uniform1f(U.uDpr, dpr);
+  gl.uniform1f(U.uSize, QUALITY[quality].size * Math.min(canvas.width, canvas.height) / (900 * dpr));
+  gl.uniform1f(U.uListen, shown.w[1]); gl.uniform1f(U.uThink, shown.w[2]); gl.uniform1f(U.uSpeak, shown.w[3]);
+  gl.uniform1f(U.uAct, shown.w[4]); gl.uniform1f(U.uErr, shown.w[5]);
+  gl.uniform3fv(U.uTop, shown.pal[0]); gl.uniform3fv(U.uMid, shown.pal[1]); gl.uniform3fv(U.uBot, shown.pal[2]);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.POINTS, 0, count);
+
+  stEl.textContent = STATES[target.state];
+  document.body.classList.toggle("speaking", target.state === 3);
+  if (!demo && lastFrameAt && now - lastFrameAt > 1500) srcEl.textContent = "no data";
+  frames++;
+  if (now - fpsT > 500) { lastFps = frames * 1000 / (now - fpsT); fpsEl.textContent = `${Math.round(lastFps)} fps · ${(count / 1000).toFixed(1)}k pts`; frames = 0; fpsT = now; }
+}
+requestAnimationFrame(frame);
+
+// Debug hook for automated checks.
+window.__orb = { shown, target, get received() { return received; }, get count() { return count; }, get demo() { return demo; } };
+</script>
+</body>
+</html>

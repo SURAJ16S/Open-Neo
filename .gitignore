@@ -1,0 +1,8 @@
+/target
+/target-cuda/
+*.log
+.neo/
+.cargo/config.toml
+/apps/neo-desktop/gen/
+/.tools/
+/models/

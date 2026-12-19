@@ -1,0 +1,16 @@
+[package]
+name = "neo-core"
+description = "Neo orchestrator contracts: events, state machine, config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tokio.workspace = true
+serde.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

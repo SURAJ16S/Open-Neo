@@ -1,0 +1,272 @@
+# Golden conversation suite (master plan §14.3, §29).
+#
+# Each case is an utterance and where it must go:
+#   route = "t0"   → the rules fast path must handle it, calling `tool` with `args`
+#                    (args are a subset match: listed keys must be equal, others may exist)
+#   route = "llm"  → the fast path must NOT claim it (catches over-eager rules)
+#   route = "cancel" / "undo" → interrupt / undo intents
+#
+# Every "that was wrong" from dogfooding becomes a new case here.
+# LLM-route cases gain `tool`/`args` expectations once a model is installed and the
+# model-backed runner exists; today they guard the T0 boundary.
+
+# --- apps (MVP story 4) ---
+[[case]]
+say = "Open Chrome"
+route = "t0"
+tool = "apps.open"
+args = { name = "chrome" }
+
+[[case]]
+say = "hey neo, could you please launch VS Code?"
+route = "t0"
+tool = "apps.open"
+args = { name = "vs code" }
+
+[[case]]
+say = "start spotify"
+route = "t0"
+tool = "apps.open"
+args = { name = "spotify" }
+
+[[case]]
+say = "Neo, open notepad please"
+route = "t0"
+tool = "apps.open"
+args = { name = "notepad" }
+
+[[case]]
+say = "open the file I downloaded yesterday"
+route = "llm"
+
+[[case]]
+say = "start a new paragraph about rust lifetimes"
+route = "llm"
+
+# --- timers (MVP story 5) ---
+[[case]]
+say = "Set a 20-minute timer"
+route = "t0"
+tool = "timer.set"
+args = { minutes = 20.0 }
+
+[[case]]
+say = "set a timer for twenty five minutes"
+route = "t0"
+tool = "timer.set"
+args = { minutes = 25.0 }
+
+[[case]]
+say = "timer for half an hour"
+route = "t0"
+tool = "timer.set"
+args = { minutes = 30.0 }
+
+[[case]]
+say = "5 min timer for tea"
+route = "t0"
+tool = "timer.set"
+args = { minutes = 5.0, label = "tea" }
+
+[[case]]
+say = "set a timer for 90 seconds"
+route = "t0"
+tool = "timer.set"
+args = { minutes = 1.5 }
+
+[[case]]
+say = "set a timer for an hour"
+route = "t0"
+tool = "timer.set"
+args = { minutes = 60.0 }
+
+[[case]]
+say = "how long is left on my timer"
+route = "llm"
+
+[[case]]
+say = "set a timer"
+route = "llm"
+
+# --- reminders (MVP story 5) ---
+[[case]]
+say = "Remind me at 6 pm to call Dad"
+route = "t0"
+tool = "reminder.add"
+args = { text = "call Dad", at = "6 pm" }
+
+[[case]]
+say = "remind me to call Dad at 6:30pm"
+route = "t0"
+tool = "reminder.add"
+args = { text = "call Dad", at = "6:30pm" }
+
+[[case]]
+say = "remind me in 10 minutes to stretch"
+route = "t0"
+tool = "reminder.add"
+args = { text = "stretch", in_minutes = 10.0 }
+
+[[case]]
+say = "remind me to buy milk at the store"
+route = "llm"
+
+[[case]]
+say = "remind me about the meeting tomorrow"
+route = "llm"
+
+# --- memory (MVP story 9) ---
+[[case]]
+say = "Call me Boss"
+route = "t0"
+tool = "memory.remember"
+args = { key = "preferred_name", value = "Boss" }
+
+[[case]]
+say = "what do you know about me"
+route = "llm"
+
+# --- clock ---
+[[case]]
+say = "what time is it?"
+route = "t0"
+tool = "time.now"
+
+[[case]]
+say = "what time is it in Tokyo"
+route = "llm"
+
+# --- interrupts (§24) ---
+[[case]]
+say = "stop"
+route = "cancel"
+
+[[case]]
+say = "Never mind."
+route = "cancel"
+
+[[case]]
+say = "hey neo, cancel"
+route = "cancel"
+
+[[case]]
+say = "stop the music after this song"
+route = "llm"
+
+[[case]]
+say = "undo that"
+route = "undo"
+
+# --- general chat must reach the model ---
+[[case]]
+say = "tell me a joke"
+route = "llm"
+
+[[case]]
+say = "what's the weather like"
+route = "t0"
+tool = "weather.get"
+args = { when = "now" }
+
+[[case]]
+say = "weather in London tomorrow"
+route = "t0"
+tool = "weather.get"
+args = { when = "tomorrow", location = "London" }
+
+[[case]]
+say = "search the web for rust async traits"
+route = "t0"
+tool = "web.search"
+args = { query = "rust async traits" }
+
+[[case]]
+say = "what's the weather app called"
+route = "llm"
+
+[[case]]
+say = "find my latest PDF about taxes and open it"
+route = "llm"
+
+[[case]]
+say = "summarize this page and add the action items to my to-do list"
+route = "llm"
+
+[[case]]
+say = "open VS Code, set a 25-minute focus timer and mute notifications"
+route = "llm"
+
+[[case]]
+say = "open chrome and then play some music"
+route = "llm"
+
+[[case]]
+say = "remind me at 6 pm to call Dad and Mom"
+route = "llm"
+
+# --- typing and running commands (one-step app.type) ---
+[[case]]
+say = "open notepad and type Hello there"
+route = "t0"
+tool = "app.type"
+args = { app = "notepad", text = "Hello there" }
+
+[[case]]
+say = "calculate 7 plus 8 in the calculator"
+route = "t0"
+tool = "app.type"
+args = { app = "calculator", text = "7 plus 8" }
+
+[[case]]
+say = "run ipconfig in command prompt"
+route = "t0"
+tool = "app.type"
+args = { app = "cmd", text = "ipconfig", submit = true }
+
+[[case]]
+say = "type git status in terminal and press enter"
+route = "t0"
+tool = "app.type"
+args = { app = "terminal", text = "git status", submit = true }
+
+[[case]]
+say = "write a poem in notepad"
+route = "llm"
+
+[[case]]
+say = "what type of music do you like"
+route = "llm"
+
+# --- Wi-Fi / Bluetooth ---
+[[case]]
+say = "turn off the wifi"
+route = "t0"
+tool = "radio.set"
+args = { device = "wifi", state = "off" }
+
+[[case]]
+say = "enable bluetooth"
+route = "t0"
+tool = "radio.set"
+args = { device = "bluetooth", state = "on" }
+
+[[case]]
+say = "my wifi is really slow today"
+route = "llm"
+
+# --- clicking and going back ---
+[[case]]
+say = "go back"
+route = "t0"
+tool = "nav.go"
+args = { direction = "back" }
+
+[[case]]
+say = "click apps in settings"
+route = "t0"
+tool = "ui.click"
+args = { name = "apps", target = "settings" }
+
+[[case]]
+say = "click here"
+route = "llm"

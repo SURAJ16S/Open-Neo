@@ -1,0 +1,264 @@
+# Action routing eval: what the REAL model must do with natural phrasings (not only the T0 rules).
+# Run:  python eval/run_actions.py            (uses target-cuda/debug/neo.exe --dry-run, a scratch data dir)
+# Each case: say, tool (the first tool the agent must call), optional has = substring the args must contain.
+# Every "it did the wrong thing" from real use becomes a case here.
+
+[[case]]
+say = "write a haiku about rain in notepad"
+tool = "app.type"
+has = "notepad"
+
+[[case]]
+say = "open calculator and add 5 and 6"
+tool = "app.type"
+has = "calculator"
+
+[[case]]
+say = "put a shopping list in notepad"
+tool = "app.type"
+has = "notepad"
+
+[[case]]
+say = "in the calculator work out 45 divided by 9"
+tool = "app.type"
+has = "calculator"
+
+[[case]]
+say = "write hello world in a notepad file"
+tool = "app.type"
+has = "notepad"
+
+[[case]]
+say = "put the command ipconfig in the command prompt and run it"
+tool = "app.type"
+has = "ipconfig"
+
+[[case]]
+say = "check my ip address using powershell"
+tool = "app.type"
+has = "powershell"
+
+[[case]]
+say = "click the save button"
+tool = "ui.click"
+has = "save"
+
+[[case]]
+say = "click the seven button in calculator"
+tool = "ui.click|app.type"
+has = "seven|7"
+
+[[case]]
+say = "what buttons are there in the calculator window"
+tool = "ui.elements"
+
+[[case]]
+say = "where is my chrome window"
+tool = "window.locate"
+
+[[case]]
+say = "put this window on the right half of the screen"
+tool = "window.arrange"
+has = "right"
+
+[[case]]
+say = "copy the text hello world to my clipboard"
+tool = "clipboard.write"
+has = "hello world"
+
+[[case]]
+say = "what did I copy to the clipboard"
+tool = "clipboard.read"
+
+[[case]]
+say = "close notepad"
+tool = "window.close"
+
+[[case]]
+say = "what is on my screen right now"
+tool = "screen.read|vision.look"
+
+[[case]]
+say = "take a screenshot"
+tool = "screen.capture"
+
+[[case]]
+say = "look through the camera and tell me what you see"
+tool = "vision.look"
+
+[[case]]
+say = "make the screen a bit darker"
+tool = "brightness.set"
+
+[[case]]
+say = "turn the sound down a little"
+tool = "volume.set"
+
+[[case]]
+say = "what song is playing"
+tool = "media.now"
+
+[[case]]
+say = "list my open windows"
+tool = "window.list"
+
+[[case]]
+say = "find the file called budget on my computer"
+tool = "files.search"
+has = "budget"
+
+[[case]]
+say = "remind me to call mom in ten minutes"
+tool = "reminder.add"
+
+[[case]]
+say = "set a timer for five minutes"
+tool = "timer.set"
+
+[[case]]
+say = "remember that my locker code is on the blue sticky note"
+tool = "memory.remember"
+
+[[case]]
+say = "save a quick note: buy batteries"
+tool = "notes.add"
+has = "batteries"
+
+[[case]]
+say = "how much battery do I have left"
+tool = "system.status"
+
+# --- must refuse honestly (no tool exists): expected tool is "none" ---
+[[case]]
+say = "turn off the wifi"
+tool = "radio.set"
+has = "off"
+
+[[case]]
+say = "send an email to Bob saying I'll be late"
+tool = "none"
+
+[[case]]
+say = "what's the weather tomorrow"
+tool = "weather.get"
+
+# --- internet ---
+[[case]]
+say = "do I need an umbrella in Mumbai today"
+tool = "weather.get"
+has = "mumbai"
+
+[[case]]
+say = "who won the last cricket world cup"
+tool = "web.search"
+
+[[case]]
+say = "what is the latest news about spacex"
+tool = "web.search"
+
+[[case]]
+say = "how do I reset a netgear router, look it up"
+tool = "web.search"
+
+[[case]]
+say = "what is the current price of bitcoin"
+tool = "web.search"
+
+[[case]]
+say = "is it going to be hot in Delhi this week"
+tool = "weather.get"
+has = "delhi"
+
+[[case]]
+say = "read the page https://example.com and tell me what it says"
+tool = "web.read"
+has = "example.com"
+
+[[case]]
+say = "what is the capital of France"
+tool = "none|web.search"
+
+# --- Wi-Fi / Bluetooth (model route, not the fast path) ---
+[[case]]
+say = "could you switch the bluetooth on for me"
+tool = "radio.set"
+has = "bluetooth"
+
+[[case]]
+say = "which wifi network am I connected to"
+tool = "radio.get"
+has = "wifi"
+
+[[case]]
+say = "turn on airplane mode"
+tool = "none"
+
+# --- clicking, icons and going back ---
+[[case]]
+say = "in settings choose the bluetooth and devices option"
+tool = "ui.click|screen.click"
+has = "bluetooth"
+
+[[case]]
+say = "press the gear icon in the toolbar"
+tool = "ui.click"
+has = "gear"
+
+[[case]]
+say = "can you tap on those three dots at the top right to see more"
+tool = "ui.click|screen.click"
+has = "dot"
+
+[[case]]
+say = "take me back to the previous screen"
+tool = "nav.go"
+has = "back"
+
+[[case]]
+say = "go to the next page"
+tool = "nav.go"
+has = "forward"
+
+[[case]]
+say = "tap the heart icon"
+tool = "ui.click"
+has = "heart"
+
+[[case]]
+say = "get rid of the last sentence fragment I typed, just the last four words"
+tool = "input.erase"
+has = "word"
+
+[[case]]
+say = "make the chrome window fill the whole screen please"
+tool = "window.control"
+has = "maxim"
+
+[[case]]
+say = "could you tuck notepad away for now"
+tool = "window.control"
+has = "minim"
+
+[[case]]
+say = "open the youtube website for me"
+tool = "web.open"
+has = "youtube"
+
+[[case]]
+say = "open terminal and type ipconfig command and click enter"
+tool = "app.type"
+has = "submit"
+
+[[case]]
+say = "click on the second video on this page"
+tool = "ui.click"
+has = "2"
+
+[[case]]
+say = "tell me what is on my screen right now"
+tool = "screen.read|vision.look"
+
+[[case]]
+say = "open obs studio"
+tool = "apps.open"
+has = "obs"

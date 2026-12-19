@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/neo-core",
+    "crates/neo-audio",
+    "crates/neo-llm",
+    "crates/neo-security",
+    "crates/neo-skills",
+    "crates/neo-agent",
+    "crates/neo-voice",
+    "crates/neo-app",
+    "apps/neo-cli",
+    "apps/neo-desktop",
+]
+
+[workspace.package]
+version = "0.1.0-dev"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+neo-core = { path = "crates/neo-core" }
+neo-audio = { path = "crates/neo-audio" }
+neo-voice = { path = "crates/neo-voice" }
+neo-app = { path = "crates/neo-app" }
+neo-llm = { path = "crates/neo-llm" }
+neo-security = { path = "crates/neo-security" }
+neo-skills = { path = "crates/neo-skills" }
+neo-agent = { path = "crates/neo-agent" }
+
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "io-std", "process", "signal"] }
+tokio-util = "0.7"
+futures = "0.3"
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+# Plain HTTP only: the LLM backend is a local server, so no TLS stack (and no C toolchain) is needed.
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+sha2 = "0.10"
+hex = "0.4"
+realfft = "3"
+cpal = "0.18"
+ringbuf = "0.6"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# whisper.cpp (speech recognition) is ~10-50x slower unoptimized; build it optimized even in dev.
+[profile.dev.package.whisper-rs-sys]
+opt-level = 3
+
+# Keep the build folder small: full debug info for dependencies is most of target/'s size on
+# Windows (PDB files) and is rarely needed. Our own crates keep line numbers for backtraces.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

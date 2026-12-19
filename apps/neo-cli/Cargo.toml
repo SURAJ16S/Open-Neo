@@ -1,0 +1,25 @@
+[package]
+name = "neo-cli"
+description = "Headless Neo: text REPL over the same brain the desktop app will use"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "neo"
+path = "src/main.rs"
+
+[dependencies]
+neo-core.workspace = true
+neo-llm.workspace = true
+neo-security.workspace = true
+neo-skills.workspace = true
+neo-agent.workspace = true
+neo-audio.workspace = true
+neo-voice.workspace = true
+neo-app.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

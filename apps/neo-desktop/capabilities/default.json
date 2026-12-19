@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The orb window: core IPC only. No filesystem, shell or network plugins (plan §8: least privilege).",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

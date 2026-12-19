@@ -1,0 +1,1245 @@
+# Many ways to say the same thing. "== tool | text its arguments must hold" starts a group; every
+# line under it must be understood by the rules, without the model, as that tool. "== none" lines
+# must NOT be taken by the rules. Checked by crates/neo-agent/tests/phrasings.rs.
+
+== apps.open | chrome
+open chrome
+start chrome
+launch chrome
+run chrome
+fire up chrome
+start up chrome
+open up chrome
+boot up chrome
+load chrome
+pull up chrome
+bring up chrome browser
+open google chrome
+open the chrome app
+open chrome app
+open the chrome browser
+can you open chrome
+could you please open chrome for me
+would you mind opening chrome
+please open chrome
+i want to open chrome
+i want you to open chrome
+i need chrome
+i need you to open chrome
+i'd like to open chrome
+i would like you to open chrome
+let's open chrome
+go ahead and open chrome
+just open chrome
+quickly open chrome
+open chrome now
+open chrome please neo
+hey neo can you open chrome for me please
+neo open chrome
+get chrome open
+get chrome running
+chrome open karo
+chrome kholo
+open my chrome
+okay open chrome
+so open chrome
+now open chrome
+help me open chrome
+kindly open chrome
+
+== apps.open | notepad
+open notepad
+start notepad
+launch the notepad
+i need notepad
+run notepad
+open up the notepad app
+notepad kholo
+
+== apps.open | calculator
+open the calculator
+start calculator
+launch the calculator app
+i need a calculator
+bring up the calculator
+pull up the calculator
+
+== apps.open | settings
+open settings
+open windows settings
+open the settings app
+launch settings
+
+== window.close | chrome
+close chrome
+shut chrome
+shut down chrome
+quit chrome
+exit chrome
+end chrome
+close the chrome window
+close the chrome app
+close google chrome
+get rid of chrome
+can you close chrome
+please close chrome for me
+i want to close chrome
+chrome band karo
+close down chrome
+get out of chrome
+
+== web.open | youtube
+open youtube
+start youtube
+launch youtube
+go to youtube
+take me to youtube
+open up youtube
+open youtube.com
+go to youtube.com
+visit youtube
+i want to open youtube
+bring up youtube
+pull up youtube
+open the youtube website
+youtube kholo
+navigate to youtube
+
+== web.open | deshbhakt
+open youtube and play video of deshbhakt channel
+open youtube and play a video from the deshbhakt channel
+play a video from the deshbhakt channel
+play a video of deshbhakt channel on youtube
+play the latest video of the deshbhakt on youtube
+play the latest video from the deshbhakt channel
+play deshbhakt on youtube
+play the deshbhakt channel
+play some deshbhakt videos
+start a video from the deshbhakt channel
+put on a deshbhakt video
+open youtube and search for deshbhakt
+open youtube and play deshbhakt
+go to youtube and play deshbhakt
+search youtube for deshbhakt
+search for deshbhakt on youtube
+find deshbhakt on youtube
+look up deshbhakt on youtube
+show me deshbhakt videos on youtube
+youtube deshbhakt
+open the deshbhakt channel on youtube
+go to the deshbhakt youtube channel
+show me the deshbhakt channel
+open deshbhakt channel
+i want to watch deshbhakt on youtube
+watch deshbhakt on youtube
+watch the deshbhakt channel
+
+== web.open | despacito
+play despacito on youtube
+play despacito from youtube
+play the song despacito on youtube
+play the song despacito
+play me despacito on youtube
+i want to hear despacito on youtube
+i want to listen to despacito
+listen to despacito on youtube
+put on despacito on youtube
+open youtube and play despacito
+open youtube and play the song despacito
+start youtube and play despacito
+play despacito song
+play the video of despacito
+
+== web.search | cats
+search for cats
+search cats
+google cats
+search the web for cats
+search the internet for cats
+look up cats
+look up cats online
+search online for cats
+do a web search for cats
+do a search for cats
+find information about cats online
+search google for cats
+can you look up cats
+web search cats
+
+== volume.set | up
+volume up
+turn up the volume
+increase the volume
+turn the volume up
+raise the volume
+make it louder
+louder
+louder please
+a bit louder
+turn it up a bit
+increase volume
+raise volume
+increase the sound
+i can't hear it
+pump up the volume
+crank up the volume
+boost the volume
+make the sound louder
+turn up the sound
+volume badhao
+awaaz badhao
+
+== volume.set | down
+volume down
+turn down the volume
+lower the volume
+decrease volume
+reduce volume
+make it quieter
+quieter
+too loud
+it's too loud
+turn it down a little
+lower the sound
+reduce the sound
+make the sound lower
+volume kam karo
+awaaz kam karo
+
+== volume.set | 50
+set the volume to 50
+volume 50
+set volume at 50
+volume to 50 percent
+make the volume 50
+change the volume to 50 percent
+put the volume at 50
+turn the volume to 50
+turn the volume down to 50
+turn the volume up to 50
+bring the volume to 50
+volume at fifty percent
+set the sound to 50
+half volume
+
+== volume.set | "mute"
+mute
+mute the sound
+mute the computer
+mute my pc
+turn off the sound
+turn the sound off
+sound off
+silence the sound
+mute the volume
+mute the audio
+mute everything
+
+== volume.set | unmute
+unmute
+unmute the sound
+turn the sound back on
+turn on the sound
+turn the sound on
+unmute the computer
+unmute the audio
+
+== brightness.set | up
+brightness up
+increase the brightness
+make the screen brighter
+brighten the screen
+raise the brightness
+it's too dark
+the screen is too dark
+turn up the brightness
+more brightness
+increase screen brightness
+brightness badhao
+
+== brightness.set | down
+brightness down
+dim the screen
+lower the brightness
+make the screen darker
+reduce the brightness
+the screen is too bright
+it's too bright
+turn down the brightness
+less brightness
+reduce screen brightness
+brightness kam karo
+
+== brightness.set | 40
+set the brightness to 40
+brightness 40
+set brightness at 40 percent
+make the brightness 40
+change the brightness to 40
+put the brightness at 40 percent
+turn the brightness down to 40
+
+== media.control | pause
+pause
+pause the music
+pause the video
+pause the song
+stop the music
+stop playing
+stop the video
+pause it
+hold the music
+pause playback
+
+== media.control | play
+resume
+resume the music
+continue the music
+keep playing
+unpause
+play the music again
+continue the song
+resume the video
+resume playback
+
+== media.control | next
+next song
+next track
+skip
+skip this song
+play the next song
+skip to the next song
+go to the next song
+change the song
+next video
+play something else
+
+== media.control | previous
+previous song
+previous track
+last song
+go back to the previous song
+play the previous song
+play the last song
+
+== media.now |
+what song is this
+what's playing
+what song is playing
+which song is this
+what's the name of this song
+who sings this
+what is this song called
+
+== time.now |
+what time is it
+what's the time
+what is the time
+tell me the time
+time please
+do you know the time
+what time is it now
+what's the date
+what's today's date
+what is the date today
+what day is it
+what day is it today
+which day is today
+tell me the date
+what's the time right now
+can you tell me the time
+current time
+time kya hua hai
+
+== weather.get |
+what's the weather
+how's the weather
+how is the weather today
+what's the weather like
+what's the weather like today
+will it rain today
+is it going to rain
+is it raining
+do i need an umbrella
+weather
+weather today
+tell me the weather
+what's the temperature outside
+how hot is it
+how cold is it outside
+weather report
+weather forecast
+
+== weather.get | Pune
+what's the weather in Pune
+weather in Pune
+how's the weather in Pune
+will it rain in Pune
+temperature in Pune
+how hot is it in Pune
+tell me the weather in Pune
+what's the weather like in Pune
+
+== weather.get | tomorrow
+what's the weather tomorrow
+will it rain tomorrow
+weather for tomorrow
+how will the weather be tomorrow
+is it going to rain tomorrow
+
+== screen.capture |
+take a screenshot
+take a screen shot
+screenshot
+capture the screen
+grab a screenshot
+take a picture of my screen
+get a screenshot
+screenshot please
+take screenshot of my screen
+can you take a screenshot
+
+== camera.capture |
+take a photo
+take a picture
+click a photo
+take a selfie
+take my photo
+take my picture
+click a selfie
+
+== timer.set | 5
+set a timer for 5 minutes
+5 minute timer
+start a timer for 5 minutes
+set a 5 minute timer
+timer for 5 minutes
+start a 5 minute timer
+put a timer on for 5 minutes
+set timer 5 minutes
+give me a 5 minute timer
+count down 5 minutes
+countdown for five minutes
+set a timer of 5 minutes
+
+== reminder.add | call mom
+remind me to call mom in 10 minutes
+remind me to call mom at 6 pm
+remind me in 10 minutes to call mom
+remind me at 6 pm to call mom
+set a reminder to call mom at 6 pm
+set a reminder for 6 pm to call mom
+create a reminder to call mom at 6 pm
+add a reminder to call mom at 6 pm
+i need to call mom at 6 pm remind me
+don't let me forget to call mom at 6 pm
+can you remind me to call mom at 6 pm
+remind me about call mom at 6 pm
+give me a reminder to call mom at 6 pm
+
+== alarm.set | 6:00 am
+set an alarm for 6 am
+wake me up at 6 am
+set the alarm for 6 am
+alarm for 6 am
+set a 6 am alarm
+create an alarm for 6 am
+add an alarm for 6 am
+put an alarm for 6 am
+i need an alarm for 6 am
+i need to wake up at 6 am
+i have to wake up at 6 am
+get me up at 6 am
+can you wake me up at 6 am
+set my alarm to 6 am
+make an alarm for 6 am
+
+== system.lock |
+lock the pc
+lock my computer
+lock the screen
+lock my laptop
+lock the laptop
+lock windows
+lock it
+lock this computer
+
+== system.status |
+how much battery is left
+battery level
+what's my battery
+how much charge do i have
+battery percentage
+what's the battery percentage
+how much battery do i have left
+check the battery
+is my laptop charging
+battery status
+
+== radio.set | wifi
+turn on wifi
+switch on wifi
+turn the wifi on
+enable wifi
+turn off wifi
+disable the wifi
+switch the wifi off
+wifi on
+wifi off
+disconnect the wifi
+
+== radio.set | bluetooth
+turn on bluetooth
+switch on bluetooth
+bluetooth on
+enable bluetooth
+turn bluetooth off
+disable bluetooth
+start bluetooth
+
+== pc.switch | dark_mode
+turn on dark mode
+dark mode on
+switch to dark mode
+enable dark mode
+activate dark mode
+use dark mode
+go dark mode
+make it dark mode
+change to dark mode
+turn dark mode off
+switch to light mode
+
+== window.control | minim
+minimize chrome
+minimize this window
+minimise this
+minimize it
+hide this window
+make this window small
+shrink this window
+minimize the window
+
+== window.control | maxim
+maximize this window
+maximise the window
+maximize it
+make this window full size
+make this window bigger
+make it full screen
+enlarge this window
+
+== window.control | show_desktop
+show the desktop
+go to the desktop
+take me to the desktop
+show me my desktop
+open the desktop
+
+== input.scroll | down
+scroll down
+scroll down a bit
+scroll down more
+move down the page
+go down
+scroll further down
+page down please
+keep scrolling
+scroll a little down
+
+== input.scroll | up
+scroll up
+scroll up a bit
+move up the page
+scroll back up
+
+== nav.go | back
+go back
+take me back
+go to the previous page
+previous page
+back
+
+== ui.click | save
+click save
+click on save
+press the save button
+tap save
+hit the save button
+click the save button
+select save
+push the save button
+choose save
+click on the save button please
+
+== input.type | hello world
+type hello world
+write hello world
+enter the text hello world
+type in hello world
+type out hello world
+can you type hello world
+please write hello world
+
+== app.type | hello
+open notepad and type hello
+open notepad and write hello
+start notepad and type hello
+launch notepad and write hello
+type hello in notepad
+write hello in notepad
+open notepad then type hello
+in notepad type hello
+in notepad write hello
+
+== input.keys | ctrl+t
+open a new tab
+new tab
+open new tab
+create a new tab
+start a new tab
+give me a new tab
+
+== input.keys | ctrl+w
+close this tab
+close the tab
+close tab
+close current tab
+shut this tab
+
+== input.keys | f5
+refresh
+refresh the page
+reload the page
+reload
+refresh this page
+reload this
+
+== input.keys | ctrl+s
+save it
+save this
+save the file
+save my work
+save the document
+save this file
+save changes
+
+== list.change | milk
+add milk to my shopping list
+put milk on my shopping list
+add milk to the shopping list
+i need to add milk to my shopping list
+include milk in my shopping list
+write milk on my shopping list
+can you add milk to my shopping list
+shopping list add milk
+
+== list.show | shopping
+what's on my shopping list
+show my shopping list
+read my shopping list
+show me my shopping list
+tell me my shopping list
+open my shopping list
+what is in my shopping list
+read out my shopping list
+what do i have on my shopping list
+
+== calc.eval | 5
+what's 5 plus 3
+what is 5 plus 3
+calculate 5 plus 3
+5 plus 3
+how much is 5 plus 3
+add 5 and 3
+what does 5 plus 3 equal
+can you calculate 5 plus 3
+solve 5 plus 3
+tell me what 5 plus 3 is
+what do you get if you add 5 and 3
+
+== convert.units | miles
+convert 5 miles to kilometres
+what's 5 miles in kilometres
+how many kilometres is 5 miles
+how many kilometres are in 5 miles
+5 miles in km
+5 miles to km
+change 5 miles to kilometres
+how far is 5 miles in kilometres
+
+== notes.add | buy a gift
+take a note buy a gift
+note down buy a gift
+make a note to buy a gift
+write down buy a gift
+make a note buy a gift
+take a note that i should buy a gift
+note that i should buy a gift
+jot down buy a gift
+
+== files.create | Trips
+create a folder called Trips
+make a folder called Trips
+create a new folder named Trips
+make a new folder called Trips
+create folder Trips
+new folder called Trips
+i want a folder called Trips
+
+== app.type | hello world
+write hello world in a notepad file
+write hello world in a new notepad window
+put hello world in the notepad app
+
+== none
+write hello world in the report file
+open the door to new ideas
+what is chrome
+how do i open chrome on a mac
+start a story about a dragon
+tell me about the deshbhakt channel
+why is the sky blue
+who is the prime minister of india
+play chess with me
+close to you is a song by the carpenters
+run me through the plan
+i need a holiday
+write a poem about rain
+what is brightness
+how does bluetooth work
+i need help
+should i open a restaurant
+search your memory for my locker code
+don't open chrome
+do not close chrome
+go over the plan again
+why did you open chrome
+did you close chrome
+when should i lock my computer
+
+# First unseen set: 78% right before the rules were tuned for it.
+== apps.open | chrome
+could you get chrome open for me
+i'd love to open chrome
+open chrome for me real quick
+chrome please
+can you bring chrome up
+alright open up google chrome
+start the chrome browser please
+hey can you start chrome
+will you open chrome for me neo
+open chrome window
+== apps.open | calculator
+get the calculator up
+i want the calculator
+can you show me the calculator
+== window.close | chrome
+could you shut chrome for me
+i'm done with chrome close it
+please quit google chrome
+just close chrome now
+close chrome please neo
+== web.open | youtube
+can you open up youtube please
+let's go to youtube
+get me to youtube
+open youtube on chrome
+i wanna go on youtube
+== web.open | nasa
+open youtube and play videos from nasa channel
+open youtube then play nasa
+on youtube play nasa
+play nasa videos on youtube please
+play the newest nasa video on youtube
+can you play a video from nasa's channel
+open youtube and play the latest video of nasa
+i want to see nasa videos on youtube
+start youtube and put on the nasa channel
+open youtube search nasa and play it
+play video of nasa channel
+== volume.set | up
+turn the volume up a little bit
+can you make it a little louder
+i need it louder
+more volume please
+volume is too low
+push the volume up
+== volume.set | down
+can you turn the volume down a bit
+bring the volume down
+make the volume lower
+the music is too loud
+drop the volume
+== volume.set | 30
+put volume on 30
+volume thirty percent
+i want the volume at 30
+make it 30 percent volume
+== volume.set | "mute"
+can you mute the laptop
+turn off sound please
+kill the sound
+== brightness.set | up
+screen brighter please
+can you make my screen a bit brighter
+bump up the brightness
+== media.control | pause
+can you pause this
+pause the movie please
+stop this song
+== media.control | next
+skip this one
+i don't like this song skip it
+next one please
+== time.now |
+hey what's the time now
+do you have the time
+tell me what day it is
+what's the day today
+== weather.get |
+is it raining outside
+what's it like outside
+will it be hot today
+how's the weather looking
+do i need a jacket today
+is it going to rain today
+== screen.capture |
+screenshot this
+can you screenshot my screen please
+take a quick screenshot
+== timer.set | 10
+timer 10 minutes
+start a countdown for 10 minutes
+can you time 10 minutes
+set a timer for ten minutes please
+10 minute timer please
+== reminder.add | stretch
+remind me to stretch after 20 minutes
+in 20 minutes remind me to stretch
+at 5 pm remind me to stretch
+please remind me that i have to stretch at 5 pm
+== alarm.set | 7:00 am
+i want to wake up at 7 am
+please set an alarm for 7 in the morning
+wake me at 7 am
+can you put an alarm at 7 am
+== system.lock |
+please lock my laptop now
+can you lock this pc
+== system.status |
+how's my battery
+how's the battery doing
+what's the battery at
+am i plugged in
+== radio.set | wifi
+can you turn off the wifi please
+switch my wifi on
+== pc.switch | dark_mode
+i want dark mode
+put the pc in dark mode
+can you switch to dark theme
+== window.control | minim
+put this window away
+minimize this app
+== input.scroll | down
+scroll down please
+go down a bit
+can you scroll down a little
+scroll down the page
+== nav.go | back
+go back please
+can you go back
+back to the previous page
+== ui.click | save
+can you click save
+press save
+click on save button
+== app.type | hello
+open notepad and write down hello
+can you open notepad and type hello
+put hello in notepad
+== input.keys | ctrl+t
+open another tab
+can you open a new tab please
+== input.keys | ctrl+s
+please save this file
+save the changes
+== list.change | eggs
+i need eggs add it to my shopping list
+put eggs in the shopping list
+please add eggs to my shopping list
+we need eggs on the shopping list
+== calc.eval | 20
+how much is 20 percent of 500
+what is 20 times 4
+multiply 20 by 4
+20 divided by 4
+can you tell me what 20 plus 4 is
+== convert.units | kilograms
+how many pounds is 10 kg
+10 kg in pounds
+what is 10 kg in pounds
+tell me 10 kg in pounds
+== web.search | dinosaurs
+can you search for dinosaurs
+look dinosaurs up
+search dinosaurs on google for me
+google dinosaurs please
+== none
+let's talk about chrome
+i need a break
+i want a pizza
+what should i watch tonight
+tell me a story
+start the story from the beginning
+play a game with me
+give me some ideas for dinner
+how do i increase brightness in windows
+what does mute mean
+why is my volume so low
+is bluetooth safe
+the weather channel is boring
+i watched a video about cooking
+what is the best youtube channel for science
+do you like music
+who made youtube
+write me a short story
+write an email to my boss
+write a song about summer
+note to self i am awesome is a good book title isn't it
+show me how to cook rice
+i need help with my homework
+leave me alone
+go on
+get out of here
+use simple words
+end the conversation
+run a marathon with me
+i want to sleep
+is it cold on mars
+how long is the great wall of china
+how tall is mount everest
+how far is the moon
+how big is texas
+what does love equal
+press conference is at noon
+choose a name for my cat
+pick a number between 1 and 10
+select the best option for me
+remind me who won the world cup
+give me a reason
+take a guess
+take a break
+take note of my tone
+set an example
+skip the details
+stop worrying
+hold on
+continue the story
+keep going
+next time tell me first
+the last song was great
+make it shorter
+make it simpler
+turn around
+turn it into a poem
+i can't see the point
+lower your expectations
+raise a good question
+load of nonsense
+begin again
+view from the top is nice
+listen to this idea
+find me a good recipe
+search your feelings
+look up at the sky
+time flies
+what time is it in tokyo
+what day is christmas
+is it going to rain on your parade
+open your mind
+close the deal
+shut the door
+kill the lights
+quit smoking tips
+visit paris in spring
+play it cool
+play along
+watch out
+start again
+
+# Second unseen set: 82% of the commands, and 97% of the chatter left alone, before tuning.
+== apps.open | chrome
+please could you open chrome
+open chrome right now please
+i think i need chrome open
+can you please start google chrome
+let me use chrome
+get me chrome
+would you open chrome
+put chrome on
+== apps.open | spotify
+launch spotify
+play spotify
+get spotify going
+== window.close | notepad
+close the notepad app please
+can you exit notepad
+shut notepad down
+== web.open | gmail
+open my gmail
+go to gmail please
+take me to my gmail
+== web.open | carryminati
+play carryminati's latest video
+open youtube and play carryminati channel latest video
+i want to watch the latest video of carryminati
+play the new carryminati video
+open carryminati channel on youtube and play a video
+go to carryminati's youtube channel
+play a carryminati video
+search carryminati on youtube and play the first video
+youtube par carryminati chalao
+open chrome go to youtube and play carryminati
+hey neo open youtube and start playing carryminati
+== web.open | kesariya
+play kesariya song on youtube
+play the kesariya song
+can you play kesariya on youtube please
+open youtube and search for kesariya song
+play song kesariya
+start kesariya on youtube
+== volume.set | up
+volume up please
+a little louder please
+can you increase the volume a bit
+turn up the music
+speak up
+== volume.set | down
+could you lower the volume please
+turn the music down
+make it less loud
+== volume.set | 70
+set volume 70
+volume up to 70
+can you set the volume to seventy percent
+== brightness.set | down
+make the screen less bright
+can you dim my screen
+lower my screen brightness please
+== brightness.set | 60
+set my screen brightness to 60
+brightness at 60 percent
+put brightness to 60
+== media.control | pause
+pause please
+can you stop the music please
+pause youtube
+== media.control | play
+can you resume the song
+unpause it
+== time.now |
+what's the time please
+can you tell me what time it is
+can you check the time
+what date is it
+== weather.get |
+how's the weather outside
+what's the weather going to be like
+tell me today's weather
+what's today's weather
+is it hot outside
+weather please
+== weather.get | Mumbai
+mumbai weather
+what's the temperature in Mumbai
+is it raining in Mumbai
+tell me about the weather in Mumbai
+== screen.capture |
+take a screenshot for me
+i need a screenshot
+can you capture my screen
+== timer.set | 15
+set a timer 15 minutes
+set me a timer for 15 minutes
+can you set a fifteen minute timer
+15 minutes timer
+== reminder.add | water
+remind me in 30 minutes to drink water
+remind me to drink water in half an hour
+remind me in an hour to drink water
+set a reminder in 30 minutes to drink water
+remind me to drink water every day at 9 am
+== alarm.set | 5:30 am
+wake me up at 5:30 am please
+set alarm for 5:30 am
+set an alarm at 5:30 am
+alarm at 5:30 am
+set up an alarm for 5:30 am
+== system.lock |
+lock my screen please
+lock down the computer
+== system.status |
+how much battery
+tell me my battery level
+do i have enough battery
+== radio.set | bluetooth
+turn on my bluetooth please
+can you switch off the bluetooth
+turn bluetooth on for me
+== window.control | maxim
+maximize chrome
+make chrome bigger
+can you make this window larger
+== input.scroll | up
+can you scroll up please
+scroll up a little
+== ui.click | login
+click the login button
+press on the login button
+tap on login
+== input.type | good morning
+type good morning please
+can you write good morning
+type out good morning for me
+== app.type | hello
+open notepad and write hello in it
+can you type hello in notepad
+open up notepad and type hello
+== list.change | bread
+add bread to shopping list
+stick bread on my shopping list
+add some bread to my shopping list
+== calc.eval | 12
+12 times 12
+what is 12 multiplied by 12
+whats 12 plus 5
+how much is 12 times 12
+== convert.currency | usd
+how much is 50 dollars in rupees
+50 dollars to rupees
+convert 50 us dollars into indian rupees
+what's 50 dollars in rupees
+== web.search | black holes
+search about black holes
+find out about black holes
+can you google black holes for me
+search on the internet for black holes
+== notes.add | passport
+make a note that my passport is in the drawer
+note down that my passport is in the drawer
+== none
+i was thinking about opening a shop
+the volume of a sphere
+what is the volume of a cube
+tell me how to take a screenshot on a mac
+my battery always dies fast
+i think the screen is nice
+did the music stop
+turn the page
+turn left at the corner
+turn up at the party
+the sound of rain
+sound advice
+back in the day
+save the planet
+save me some cake
+save your breath
+pause for thought
+play the lottery
+play football tomorrow
+play dead
+watch your step
+watch the kids
+see you tomorrow
+open question
+open wide
+close call
+start your engines
+start over
+run along
+run away
+show me the money
+show off
+give me a break
+give me a second
+give me strength
+go home
+go to sleep
+go to bed
+get over it
+get up
+get started
+lock him up
+hide and seek
+switch sides
+select a winner
+pick me up
+choose wisely
+type of food i like
+write back to him
+write to my landlord
+note the difference
+remember when we met
+add some humour to that
+add more detail
+put it simply
+put yourself in my shoes
+clear as mud
+make it funny
+make sense
+make a wish
+search me
+find yourself
+find the bug in my code
+look after yourself
+count me in
+count to ten
+time to go
+time is money
+wake up
+weather the storm
+hot chocolate recipe
+is it worth it
+is it true
+how far along are you
+how long is a piece of string
+how long does it take to boil an egg
+how tall are you
+what does it make you feel
+what do i have on tomorrow
+i need an idea for a list of names
+we need more time
+i want to learn spanish
+i want to be a pilot
+i don't like this answer
+i don't want to open chrome
+never open chrome
+i need to call my bank
+i'm done with work
+drop it
+drop me a line
+lower case letters
+raise the alarm
+reduce stress tips
+boost my confidence
+kill time
+cut it out
+hey what's up
+good morning
+thank you
+okay thanks
+yes please
+no thanks
+next question
+next week is busy
+last night i slept badly
+the next song i write will be about you
+skip breakfast
+continue
+go ahead
+tell me more
+tell me what love is
+tell me the story of rome
+do you know what day we met

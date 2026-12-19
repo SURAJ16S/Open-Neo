@@ -1,0 +1,29 @@
+[package]
+name = "neo-app"
+description = "Neo assembly: builds the agent, picks speech engines, runs the scheduler. Shared by the CLI and the desktop app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+neo-core.workspace = true
+neo-llm.workspace = true
+neo-security.workspace = true
+neo-skills.workspace = true
+neo-agent.workspace = true
+neo-voice.workspace = true
+neo-audio.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[features]
+# Neo runs speech recognition on the NVIDIA GPU; there is no separate CPU version.
+default = ["cuda"]
+# Local Whisper speech recognition (used when a model file is in <data_dir>/models).
+whisper = ["neo-voice/whisper"]
+cuda = ["whisper", "neo-voice/cuda"]

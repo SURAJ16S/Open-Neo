@@ -1,0 +1,32 @@
+[package]
+name = "neo-desktop"
+description = "Neo desktop shell: Tauri 2 window + tray hosting the orb, fed by the live meter engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "neo-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+neo-audio.workspace = true
+neo-core.workspace = true
+neo-llm.workspace = true
+neo-skills.workspace = true
+neo-voice.workspace = true
+neo-app.workspace = true
+neo-agent.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

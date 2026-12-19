@@ -1,0 +1,30 @@
+[package]
+name = "neo-voice"
+description = "Neo voice loop: mic → VAD → STT → agent → clause TTS → speaker, with barge-in"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+neo-core.workspace = true
+neo-audio.workspace = true
+neo-agent.workspace = true
+neo-llm.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+base64.workspace = true
+whisper-rs = { version = "0.16", optional = true, features = ["openmp"] }
+
+[features]
+# Local Whisper speech recognition (builds whisper.cpp; needs CMake + libclang, see .cargo/config.toml).
+whisper = ["dep:whisper-rs"]
+# Run Whisper on the NVIDIA GPU (needs the CUDA toolkit to build and run). What the apps use.
+cuda = ["whisper", "whisper-rs/cuda"]
+
+[dev-dependencies]
+neo-skills.workspace = true
+neo-security.workspace = true
+tempfile = "3"
+async-trait.workspace = true

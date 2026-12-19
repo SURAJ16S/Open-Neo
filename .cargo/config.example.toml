@@ -1,0 +1,28 @@
+# Build settings for Neo. Copy this file to .cargo/config.toml (which git ignores) and
+# change the paths if yours differ.
+[build]
+target-dir = "target-cuda"
+
+[env]
+# NVIDIA CUDA toolkit. If you have another version, change both the variable name and the paths.
+CUDA_PATH = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5'
+CUDA_PATH_V13_5 = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5'
+# Which graphics cards to build for: 75 = RTX 20, 86 = RTX 30, 89 = RTX 40, 120 = RTX 50.
+# Several can be given: "86;89". Only 89 has been tested.
+CMAKE_CUDA_ARCHITECTURES = "89"
+
+# CMake from the Visual Studio 2022 Build Tools.
+CMAKE = "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe"
+# libclang, from: pip install --target .tools/libclang libclang
+LIBCLANG_PATH = { value = ".tools/libclang/clang/native", relative = true }
+
+# whisper.cpp doesn't detect CPU features with MSVC; without these it runs about 30x slower.
+# AVX2, FMA and F16C are on every Intel CPU since Haswell (2013) and every AMD Ryzen.
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"
+# The cmake crate drops /O2 from the release flags, which makes whisper.cpp about 20x slower.
+CMAKE_C_FLAGS_RELEASE = "/MD /O2 /Ob2 /DNDEBUG"
+CMAKE_CXX_FLAGS_RELEASE = "/MD /O2 /Ob2 /DNDEBUG"
